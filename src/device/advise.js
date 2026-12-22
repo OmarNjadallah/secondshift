@@ -70,7 +70,9 @@ const APPS = [
   ['personal', /^(music|spotify|tv|photos|podcasts|steam|app store|games?)$/i],
 ];
 
-export function kindOf({ app, host, title }) {
+export function kindOf({ app, host, title, kind: known }) {
+  // Sorted when it was recorded, because the title that decided it is not kept.
+  if (known && KINDS[known]) return known;
   if (host) {
     if (host === 'docs.google.com' && /google sheets/i.test(title ?? '')) return 'sheets';
     if (host === 'docs.google.com' && /google slides/i.test(title ?? '')) return 'slides';

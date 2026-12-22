@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { dayKey } from '../mine.js';
 import { hasSecret } from '../shell.js';
+import { kindOf } from './advise.js';
 
 const IDLE_SECONDS = 120;
 // Nobody touches the keyboard while listening, so meetings get longer before they count as away.
@@ -24,32 +25,35 @@ const listed = (list, value) => Boolean(value) && list.some((x) => value.toLower
 /**
  * Decide what may be written down. Private windows and private sites keep only the app name,
  * and full web addresses are never kept, because they often carry keys and document ids.
+ * A title is used to sort the time, for example to tell a sheet from a document, and then thrown
+ * away. It is only kept if the person turned window titles on.
  */
-export function clean({ app, title, url, hidden }, exclude = []) {
+export function clean({ app, title, url, hidden }, exclude = [], keepTitle = false) {
   if (!app || /loginwindow|screensaver/i.test(app)) return null;
   const host = hostOf(url);
   if (listed(exclude, app)) return null;
   const secret = hidden || PRIVATE_APPS.test(app) || (host && PRIVATE_SITES.test(host)) ||
     listed(exclude, host) || listed(exclude, title) || (title && hasSecret(title));
-  return secret ? { app, title: null, host: null } : { app, title: title?.slice(0, 200) || null, host };
+  if (secret) return { app, title: null, host: null, kind: kindOf({ app }) };
+  return { app, title: (keepTitle && title?.slice(0, 200)) || null, host, kind: kindOf({ app, host, title }) };
 }
 
 const inMeeting = (a) => /zoom|teams|facetime|webex|slack huddle/i.test(a.app) || /^(meet\.google|.*\.zoom)\./.test(`${a.host ?? ''}.`);
 
 /** Builds spans from samples. Call add() for each sample, flush() at the end. */
 export class Recorder {
-  constructor(write, { exclude = [], every = 10 } = {}) {
-    Object.assign(this, { write, exclude, every, open: null, last: null });
+  constructor(write, { exclude = [], every = 10, keepTitles = false } = {}) {
+    Object.assign(this, { write, exclude, every, keepTitles, open: null, last: null });
   }
 
   add(raw, now) {
-    const seen = clean(raw, this.exclude);
+    const seen = clean(raw, this.exclude, this.keepTitles);
     // After sleep the gap is huge. Never credit more than two samples' worth.
     const secs = this.last === null ? this.every : Math.min((now - this.last) / 1000, this.every * 2);
     this.last = now;
     if (!seen || raw.idle > (inMeeting(seen) ? IDLE_IN_MEETING : IDLE_SECONDS)) { this.flush(); return; }
     const o = this.open;
-    if (o && o.app === seen.app && o.title === seen.title && o.host === seen.host && dayKey(o.ts) === dayKey(now)) {
+    if (o && o.app === seen.app && o.title === seen.title && o.host === seen.host && o.kind === seen.kind && dayKey(o.ts) === dayKey(now)) {
       o.secs += secs;
       if (o.secs >= 300) this.flush();
       return;
@@ -72,8 +76,28 @@ export function writeSpan(dataDir, span) {
   fs.appendFileSync(path.join(dir, `${dayKey(span.ts)}.jsonl`), `${JSON.stringify(span)}\n`, { mode: 0o600 });
 }
 
+/** Drop old records from the shell hook's log. Checked against the first record, so it rewrites once a day at most. */
+function pruneCommands(dataDir, keepDays, now) {
+  const file = path.join(dataDir, 'commands.log');
+  let text;
+  try { text = fs.readFileSync(file, 'utf8'); } catch { return; }
+  const oldest = (now - keepDays * 86_400_000) / 1000;
+  if (!(parseInt(text, 10) < oldest - 86_400)) return;
+  const kept = text.split('\x1e\n').filter((r) => parseInt(r, 10) >= oldest).map((r) => `${r}\x1e\n`).join('');
+  fs.writeFileSync(`${file}.tmp`, kept, { mode: 0o600 });
+  fs.renameSync(`${file}.tmp`, file);
+}
+
+/** Delete everything recorded about the person, but keep their settings and automations. */
+export function forget(dataDir) {
+  for (const part of ['activity', 'commands.log', 'reports', 'runs']) {
+    fs.rmSync(path.join(dataDir, part), { recursive: true, force: true });
+  }
+}
+
 /** Delete whole days that are older than needed. Returns how many. */
 export function prune(dataDir, keepDays, now) {
+  pruneCommands(dataDir, keepDays, now);
   let files;
   try { files = fs.readdirSync(activityDir(dataDir)); } catch { return 0; }
   const oldest = `${dayKey(now - keepDays * 86_400_000)}.jsonl`;

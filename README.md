@@ -33,7 +33,7 @@ macOS asks whether `node` may control your browser. Allow it to see which websit
 | --- | --- |
 | The app in front, and for how long | Screenshots |
 | The website, such as `github.com` | What you type |
-| The title of the browser tab | Full web addresses |
+| The kind of work, such as email or spreadsheets | Browser tab titles, or full web addresses |
 | When you step away, so breaks do not count | Titles or sites from private windows, password managers and banks it recognises |
 
 To leave out more, put this in `~/.secondshift/config.json` and run `start` again:
@@ -42,7 +42,7 @@ To leave out more, put this in `~/.secondshift/config.json` and run `start` agai
 { "exclude": ["Messages", "example.com"] }
 ```
 
-Titles of other windows are off. The report does not need them, and macOS would only share them if you gave `node` the Accessibility permission, which every other script using the same `node` would then have too. If you accept that, add `"windowTitles": true` to the config and turn on `node` in System Settings > Privacy & Security > Accessibility.
+Browser tab titles are read to sort your time, for example to tell a sheet from a document, and then thrown away. Titles of other windows are not read at all. The report does not need them, and macOS would only share them if you gave `node` the Accessibility permission, which every other script using the same `node` would then have too. If you accept that, add `"windowTitles": true` to the config and turn on `node` in System Settings > Privacy & Security > Accessibility.
 
 ## Rethink the process
 
@@ -101,7 +101,7 @@ Finding routines in the past is easy. So secondshift also tests itself: it learn
 
 ## What it will not do
 
-- **Send anything anywhere.** There is no network code, no account and no AI call. Your data stays in `~/.secondshift`, readable only by you. Tracked activity is deleted after 180 days.
+- **Send anything anywhere.** There is no network code, no account and no AI call. Your data stays in `~/.secondshift`, readable only by you. Recorded activity is deleted after 180 days, or right away with `secondshift forget`. After `secondshift stop`, old records are only cleaned up when you next run a command.
 - **Run something you have not approved.** New automations are drafts, and drafts cannot run.
 - **Run something risky on its own.** Only read-only automations can be scheduled freely. Anything that changes files or servers needs `--allow-changes`. Anything it recognises as able to delete or publish is never scheduled, and asks you first when you run it.
 - **Use commands with secrets in them.** Commands that look like they hold a password or key are left out.
@@ -134,7 +134,8 @@ Commands without a time are left out, because there is no way to tell which week
 
 ```sh
 secondshift stop
-rm -r ~/.secondshift
+secondshift forget       # delete what it recorded, keep your automations
+rm -r ~/.secondshift     # delete everything
 ```
 
 If you added the hook line to your shell, delete that too.

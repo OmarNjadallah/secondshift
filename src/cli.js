@@ -7,7 +7,7 @@ import { readHealth, watch } from './device/watch.js';
 import { deviceReport, readConfig } from './device/index.js';
 import { range, roughly, time } from './device/page.js';
 import { demoHistory, demoSpans } from './demo.js';
-import { prune, writeSpan } from './device/activity.js';
+import { forget, prune, writeSpan } from './device/activity.js';
 import { hookLine, hookScript } from './hook.js';
 import { cardSvg, habitText, reportText } from './report.js';
 import { installApp, installService, removeService } from './service.js';
@@ -26,6 +26,7 @@ const HELP = `secondshift tracks how you work, shows what AI could do for you, a
       --terminal-only             do not track apps, windows and websites
   secondshift status              what the background job is doing
   secondshift stop                stop it
+  secondshift forget              delete everything it recorded about you
 
   secondshift list                every automation
   secondshift show <name>         read the script
@@ -41,6 +42,7 @@ const HELP = `secondshift tracks how you work, shows what AI could do for you, a
 Leave something out: add "exclude": ["app or site"] to ~/.secondshift/config.json, then start again.
 Everything stays in ~/.secondshift. Nothing is sent anywhere.`;
 
+const KEEP_DAYS = 180;
 const say = (s) => process.stdout.write(`${s}\n`);
 
 const reportFile = (dataDir) => path.join(dataDir, 'reports', 'latest.html');
@@ -84,6 +86,10 @@ export async function main(argv) {
     return 0;
   }
   if (opt.help || command === 'help') { say(HELP); return 0; }
+
+  // On every command, not only in the background job, so it also happens after `stop`.
+  // 180 days is long enough to compare a 90-day target with the days before it.
+  prune(dataDir, KEEP_DAYS, Date.now());
 
   switch (command) {
     case undefined: {
@@ -167,12 +173,16 @@ export async function main(argv) {
     case 'stop':
       removeService({ home });
       change(new Store(dataDir), (s) => { s.state.period = null; s.save(); });
-      say('Stopped. Your automations are still in ~/.secondshift. If you added the hook line to your shell, remove it to stop saving commands.');
+      say('Stopped. What it recorded is still in ~/.secondshift. Delete that with: secondshift forget');
+      say('If you added the hook line to your shell, remove it to stop saving commands.');
+      return 0;
+
+    case 'forget':
+      forget(dataDir);
+      say('Deleted all recorded activity, commands and reports. Your settings and automations are still there.');
       return 0;
 
     case 'tick': {
-      // Long enough to compare one 90-day target with the days before it.
-      prune(dataDir, 180, Date.now());
       const r = tick(new Store(dataDir), {
         home,
         onPeriodEnd: ({ days: length, now }) => { makeReport({ home, dataDir, days: length, now }); return reportFile(dataDir); },

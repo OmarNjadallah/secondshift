@@ -17,7 +17,7 @@ export function readHealth(dataDir) {
 }
 
 export async function watch({ dataDir, exclude, windowTitles = false, look = sample, rounds = Infinity, every = EVERY }) {
-  const recorder = new Recorder((span) => writeSpan(dataDir, span), { exclude, every });
+  const recorder = new Recorder((span) => writeSpan(dataDir, span), { exclude, every, keepTitles: windowTitles });
   let stopping = false;
   const stop = () => { stopping = true; recorder.flush(); process.exit(0); };
   process.once('SIGTERM', stop);

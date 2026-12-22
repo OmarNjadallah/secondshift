@@ -21,12 +21,12 @@ const span = (min, secs, app, host = null, title = null) => ({ ts: T + min * 60_
 
 test('private things keep only the app name, and full addresses are never kept', () => {
   const chrome = (url, title = 'T', extra = {}) => clean({ app: 'Google Chrome', url, title, ...extra });
-  assert.deepEqual(chrome('https://www.github.com/x?key=1'), { app: 'Google Chrome', title: 'T', host: 'github.com' });
-  const hidden = { app: 'Google Chrome', title: null, host: null };
+  assert.deepEqual(chrome('https://www.github.com/x?key=1'), { app: 'Google Chrome', title: null, host: 'github.com', kind: 'coding' });
+  const hidden = { app: 'Google Chrome', title: null, host: null, kind: 'other' };
   assert.deepEqual(chrome('https://a.co', 'T', { hidden: true }), hidden);
   assert.deepEqual(chrome('https://online.mybank.com/x'), hidden);
   assert.deepEqual(chrome('https://a.co', 'password: hunter22'), hidden);
-  assert.deepEqual(clean({ app: '1Password', title: 'Work login' }), { app: '1Password', title: null, host: null });
+  assert.deepEqual(clean({ app: '1Password', title: 'Work login' }), { app: '1Password', title: null, host: null, kind: 'other' });
   assert.equal(clean({ app: 'Messages', title: 'x' }, ['messages']), null);
   assert.equal(clean({ app: 'loginwindow' }), null);
 });
@@ -180,4 +180,34 @@ test('window titles are only asked for when turned on', async () => {
   await watch({ dataDir: dir, exclude: [], rounds: 1, look });
   await watch({ dataDir: dir, exclude: [], rounds: 1, look, windowTitles: true });
   assert.deepEqual(asked, [false, true]);
+});
+
+test('titles sort the time but are not written down, unless turned on', () => {
+  const sheet = { app: 'Google Chrome', url: 'https://docs.google.com/x', title: 'Salaries - Google Sheets', idle: 0 };
+  const record = (keepTitles) => {
+    const out = [];
+    const r = new Recorder((s) => out.push(s), { keepTitles });
+    r.add(sheet, T); r.flush();
+    return out[0];
+  };
+  assert.deepEqual([record(false).title, record(false).kind, kindOf(record(false))], [null, 'sheets', 'sheets']);
+  assert.equal(record(true).title, 'Salaries - Google Sheets');
+});
+
+test('old commands are deleted too, even after stop, and forget removes the rest', () => {
+  const home = temp();
+  const dir = path.join(home, 'data');
+  const log = path.join(dir, 'commands.log');
+  const now = Math.floor(Date.now() / 1000);
+  const row = (ts, cmd) => `${ts}\x1f0\x1f1\x1f/w\x1f${cmd}\x1e\n`;
+  writeSpan(dir, span(0, 60, 'A'));
+  writeSpan(dir, { ...span(0, 60, 'A'), ts: Date.now() });
+  fs.writeFileSync(log, row(now - 300 * 86_400, 'old one') + row(now, 'new\none'));
+  const cli = path.resolve(import.meta.dirname, '../bin/secondshift.js');
+  const call = (c) => spawnSync(process.execPath, [cli, c], { encoding: 'utf8', env: { ...process.env, HOME: home, SECONDSHIFT_HOME: dir } });
+  assert.equal(call('list').status, 0);
+  assert.equal(fs.readFileSync(log, 'utf8'), row(now, 'new\none'));
+  assert.equal(readSpans(dir, 0, Infinity).length, 1);
+  assert.equal(call('forget').status, 0);
+  assert.equal(fs.existsSync(log) || fs.existsSync(path.join(dir, 'activity')), false);
 });
