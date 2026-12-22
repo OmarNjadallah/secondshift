@@ -1,0 +1,143 @@
+name: Release
+
+# A tag such as v1.0.0 builds both apps and prepares a draft release. A person publishes it.
+# Started by hand, it only builds and tests, and keeps the installers for a week.
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: macos-latest, name: mac }
+          - { os: windows-latest, name: windows }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Check that the tag matches the version
+        if: github.ref_type == 'tag'
+        shell: bash
+        run: |
+          version="v$(node -p "require('./package.json').version")"
+          if [ "$version" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::package.json says $version, but the tag is $GITHUB_REF_NAME"
+            exit 1
+          fi
+
+      - run: npm ci
+      - run: npm test
+
+      - name: Build for Mac
+        if: matrix.name == 'mac'
+        env:
+          MAC_CERTIFICATE: ${{ secrets.MAC_CERTIFICATE }}
+          MAC_CERTIFICATE_PASSWORD: ${{ secrets.MAC_CERTIFICATE_PASSWORD }}
+          APPLE_KEY: ${{ secrets.APPLE_KEY }}
+          APPLE_KEY_ID: ${{ secrets.APPLE_KEY_ID }}
+          APPLE_ISSUER_ID: ${{ secrets.APPLE_ISSUER_ID }}
+        run: |
+          if [ -n "$MAC_CERTIFICATE" ]; then
+            export CSC_LINK="$MAC_CERTIFICATE" CSC_KEY_PASSWORD="$MAC_CERTIFICATE_PASSWORD"
+            export APPLE_API_KEY="$RUNNER_TEMP/apple.p8" APPLE_API_KEY_ID="$APPLE_KEY_ID" APPLE_API_ISSUER="$APPLE_ISSUER_ID"
+            printf '%s' "$APPLE_KEY" > "$APPLE_API_KEY"
+            npx electron-builder --mac --publish never -c.forceCodeSigning=true -c.mac.notarize=true
+            rm "$APPLE_API_KEY"
+          else
+            echo "::warning::No Apple certificate. People must unblock this app in System Settings."
+            # Apple silicon only runs signed code, so sign it without an identity.
+            npx electron-builder --mac --publish never -c.mac.identity=- -c.mac.hardenedRuntime=false -c.mac.notarize=false
+          fi
+
+      - name: Build for Windows
+        if: matrix.name == 'windows'
+        run: npx electron-builder --win --publish never
+
+      - name: Install and open the Mac app, as the README says
+        if: matrix.name == 'mac'
+        env:
+          SECONDSHIFT_NO_OPEN: 1
+        run: |
+          cd dist
+          shasum -a 256 *.zip > SHA256SUMS.txt
+          SECONDSHIFT_FROM="file://$PWD" SECONDSHIFT_APPS="$RUNNER_TEMP" sh ../install.sh
+          app="$RUNNER_TEMP/secondshift.app"
+          codesign --verify --deep --strict --verbose=2 "$app"
+          if xattr -r "$app" | grep com.apple.quarantine; then echo "::error::macOS would block this app"; exit 1; fi
+          "$app/Contents/MacOS/secondshift" & pid=$!
+          sleep 20
+          kill -0 "$pid" || { echo "::error::The app closed by itself"; exit 1; }
+          kill "$pid"
+
+      - name: Install and open the Windows app, as the README says
+        if: matrix.name == 'windows'
+        # Windows PowerShell, because that is what people have.
+        shell: powershell
+        env:
+          SECONDSHIFT_NO_OPEN: 1
+          SECONDSHIFT_FROM: http://127.0.0.1:8123
+        run: |
+          $hash = (Get-FileHash dist/secondshift-windows-x64.exe -Algorithm SHA256).Hash.ToLower()
+          "$hash  secondshift-windows-x64.exe" | Set-Content dist/SHA256SUMS.txt
+          $web = Start-Process python -ArgumentList '-m http.server 8123 --bind 127.0.0.1 --directory dist' -PassThru
+          Start-Sleep 3
+          Get-Content install.ps1 -Raw | Invoke-Expression
+          Stop-Process -Id $web.Id
+          $app = Start-Process "$env:LOCALAPPDATA/Programs/secondshift/secondshift.exe" -PassThru
+          Start-Sleep 20
+          if ($app.HasExited) { throw "The app closed by itself with code $($app.ExitCode)" }
+          Stop-Process -Id $app.Id
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.name }}
+          path: |
+            dist/*.dmg
+            dist/*.zip
+            dist/*.exe
+          if-no-files-found: error
+          retention-days: 7
+
+  release:
+    if: github.ref_type == 'tag'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          path: files
+          merge-multiple: true
+      - name: Pack the terminal version
+        run: npm pack && mv secondshift-*.tgz files/secondshift-cli.tgz
+      - name: List checksums
+        working-directory: files
+        run: sha256sum * | tee SHA256SUMS.txt
+      - name: Record that these files were built here
+        if: ${{ !github.event.repository.private }}
+        uses: actions/attest-build-provenance@v4
+        with:
+          subject-path: files/*
+      - name: Prepare the draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          notes="docs/releases/$GITHUB_REF_NAME.md"
+          if [ -f "$notes" ]; then set -- --notes-file "$notes"; else set -- --generate-notes; fi
+          gh release create "$GITHUB_REF_NAME" files/* --draft --verify-tag --title "secondshift $GITHUB_REF_NAME" "$@"

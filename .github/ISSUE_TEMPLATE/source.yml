@@ -1,0 +1,11 @@
+name: Track something new
+description: An app, browser, shell or kind of work it does not know yet
+labels: [source]
+body:
+  - type: input
+    id: what
+    attributes: { label: "What should it recognise?" }
+    validations: { required: true }
+  - type: textarea
+    id: work
+    attributes: { label: "What work do you do there, and which part of it repeats?" }

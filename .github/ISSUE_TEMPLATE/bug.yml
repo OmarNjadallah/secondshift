@@ -1,0 +1,21 @@
+name: Something is wrong
+description: It crashed, missed something, or counted it wrong
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Please leave out private things, such as site names or commands you would not show a stranger.
+  - type: textarea
+    id: what
+    attributes: { label: "What happened, and what did you expect?" }
+    validations: { required: true }
+  - type: dropdown
+    id: system
+    attributes: { label: Your system, options: [macOS, Windows, Linux] }
+    validations: { required: true }
+  - type: input
+    id: version
+    attributes: { label: Version, placeholder: secondshift --version }
+  - type: textarea
+    id: status
+    attributes: { label: Output of the status command, render: text }
