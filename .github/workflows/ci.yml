@@ -1,7 +1,7 @@
 name: CI
 on:
   push:
-    branches: [main]
+    branches: [main, windows-tracking]
   pull_request:
 permissions:
   contents: read
@@ -14,6 +14,7 @@ jobs:
           - { os: ubuntu-latest, node: 20 }
           - { os: ubuntu-latest, node: 24 }
           - { os: macos-latest, node: 24 }
+          - { os: windows-latest, node: 24 }
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
@@ -23,9 +24,29 @@ jobs:
       - run: npm test
       - run: npm run demo
       - name: Start and stop the real background job
+        shell: bash
         run: |
           node bin/secondshift.js start --days 7
           sleep 20
           node bin/secondshift.js status
           node bin/secondshift.js report --rate 40 --no-open
           node bin/secondshift.js stop
+      - name: Windows tasks start, watch and go away again
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $watchers = { @(Get-CimInstance Win32_Process -Filter "Name='node.exe'" | Where-Object CommandLine -Match 'secondshift\.js"? watch').Count }
+          node bin/secondshift.js start --days 7
+          Start-Sleep 30
+          $status = node bin/secondshift.js status | Out-String
+          $status
+          if ($status -notmatch 'Watching apps') { throw 'the watcher is not running' }
+          if ((& $watchers) -ne 1) { throw 'expected one watcher' }
+          node bin/secondshift.js stop
+          Start-Sleep 10
+          if ((& $watchers) -ne 0) { throw 'the watcher is still running after stop' }
+          if (Get-ScheduledTask 'secondshift*' -ErrorAction SilentlyContinue) { throw 'a task was left behind' }
+          exit 0
+      - name: See real Edge and Chrome, and nothing of private windows
+        if: runner.os == 'Windows'
+        run: node test/windows-live.js

@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { dayKey } from '../mine.js';
 import { hasSecret } from '../shell.js';
+import { replace } from '../store.js';
 import { kindOf } from './advise.js';
 
 const IDLE_SECONDS = 120;
@@ -85,7 +86,7 @@ function pruneCommands(dataDir, keepDays, now) {
   if (!(parseInt(text, 10) < oldest - 86_400)) return;
   const kept = text.split('\x1e\n').filter((r) => parseInt(r, 10) >= oldest).map((r) => `${r}\x1e\n`).join('');
   fs.writeFileSync(`${file}.tmp`, kept, { mode: 0o600 });
-  fs.renameSync(`${file}.tmp`, file);
+  replace(`${file}.tmp`, file);
 }
 
 /** Delete everything recorded about the person, but keep their settings and automations. */

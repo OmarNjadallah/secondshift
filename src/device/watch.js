@@ -22,10 +22,13 @@ export async function watch({ dataDir, exclude, windowTitles = false, look = sam
   const stop = () => { stopping = true; recorder.flush(); process.exit(0); };
   process.once('SIGTERM', stop);
   process.once('SIGINT', stop);
+  // Windows has no SIGTERM. This is what arrives when the console closes or you sign out.
+  process.once('SIGHUP', stop);
   const blocked = {};
   for (let n = 0; n < rounds && !stopping; n++) {
     // macOS shows its permission questions on the first look, and waits for the answer.
-    const seen = look({ timeout: n === 0 ? 120_000 : 8000, windowTitles });
+    // On Windows the first look also starts the helper.
+    const seen = await look({ timeout: n === 0 ? 120_000 : 8000, windowTitles });
     const now = Date.now();
     if (seen.error) recorder.flush();
     else {
@@ -39,4 +42,5 @@ export async function watch({ dataDir, exclude, windowTitles = false, look = sam
   recorder.flush();
   process.off('SIGTERM', stop);
   process.off('SIGINT', stop);
+  process.off('SIGHUP', stop);
 }

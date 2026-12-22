@@ -1,7 +1,8 @@
-// One look at the screen's front window. A fresh osascript each time, because a
+// One look at the screen's front window. On macOS a fresh osascript each time, because a
 // long-lived one keeps reporting whichever app was in front when it started.
 
 import { spawnSync } from 'node:child_process';
+import { sampleWindows } from './windows.js';
 
 const CHROMIUM = ['Google Chrome', 'Google Chrome Beta', 'Chromium', 'Brave Browser', 'Microsoft Edge', 'Vivaldi', 'Arc'];
 
@@ -39,9 +40,12 @@ JSON.stringify(out);
  * windowTitles needs the Accessibility permission for node, which any other script run by the same
  * node would then share. So it is off unless the person turns it on.
  */
-export function sample({ timeout = 8000, windowTitles = false } = {}) {
+function sampleMac({ timeout = 8000, windowTitles = false } = {}) {
   const r = spawnSync('osascript', ['-l', 'JavaScript', '-e', script(windowTitles)], { encoding: 'utf8', timeout });
   if (r.error) return { error: r.error.code === 'ETIMEDOUT' ? 'timeout' : r.error.message };
   if (r.status !== 0) return { error: r.stderr.trim().split('\n').at(-1) };
   try { return JSON.parse(r.stdout); } catch { return { error: 'unreadable answer from osascript' }; }
 }
+
+/** On Windows this returns a promise, so always await it. */
+export const sample = (options) => (process.platform === 'win32' ? sampleWindows(options) : sampleMac(options));

@@ -16,6 +16,9 @@ export const dayKey = (ts) => {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 };
 
+/** Automations are bash scripts. These mean something else in PowerShell, so such a command is not reused. */
+const onlyPowerShell = (e) => e.source === 'powershell' && /[\\`${}()]|^&/.test(e.cmd);
+
 function isValue(token) {
   if (/^-/.test(token) || /^[|&;<>]/.test(token)) return false;
   return /^\d+$/.test(token) || /^["'].*["']$/s.test(token) || token.includes('/') ||
@@ -61,7 +64,7 @@ export function toSegments(events) {
       last = e.ts;
       if (NOISE.test(e.cmd)) continue;
       const step = toStep(e);
-      if (e.cmd.includes('\n') || e.cmd.length > 400 || isInteractive(step.tokens) || (e.exit !== null && e.exit !== 0)) {
+      if (e.cmd.includes('\n') || e.cmd.length > 400 || onlyPowerShell(e) || isInteractive(step.tokens) || (e.exit !== null && e.exit !== 0)) {
         cut();
         continue;
       }

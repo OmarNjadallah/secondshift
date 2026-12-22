@@ -1,8 +1,7 @@
 // The background work: keep watching, keep building, and run what was approved.
 
-import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
-import { build, onPath } from './build.js';
+import { bash, build, onPath } from './build.js';
 import { backtest, dayKey, mine } from './mine.js';
 import { reportMarkdown, summarize } from './report.js';
 import { collect } from './sources.js';
@@ -94,7 +93,7 @@ export function tick(store, { home, now = Date.now(), exists, onPeriodEnd } = {}
       // Recorded first, so a crash cannot make the same automation run again and again.
       a.lastRun = { ts: now, exit: null };
       store.save();
-      const r = spawnSync('bash', [store.path('bin', a.name)],
+      const r = bash([store.path('bin', a.name)],
         { cwd: home, env, encoding: 'utf8', timeout: RUN_TIMEOUT, stdio: ['ignore', 'pipe', 'pipe'] });
       a.lastRun.exit = r.status ?? -1;
       store.write(`runs/${a.name}-${dayKey(now)}.log`, `${r.stdout ?? ''}${r.stderr ?? ''}${r.error ? `\n${r.error.message}\n` : ''}`);

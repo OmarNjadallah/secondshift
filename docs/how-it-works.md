@@ -65,9 +65,12 @@ Finding routines in the past is easy. So secondshift also tests itself: it learn
 | bash | `~/.bash_history` | Needs `HISTTIMEFORMAT` to be set to have times. |
 | fish | `~/.local/share/fish/fish_history` | Works as is. |
 | Claude Code | `~/.claude/projects` | Only the shell commands it ran. |
+| PowerShell | Added by you, see the shell hook | PowerShell saves no times by itself. Commands that only PowerShell understands do not become scripts. |
 | Chrome, Arc, Brave, Edge | Their history files | Used for the time before you started tracking. |
-| Apps and windows | Watched live | macOS only. |
-| Files in and out | The macOS file index | Counts by type only, never names. |
+| Apps and windows | Watched live | macOS and Windows. On Windows, websites come from Chrome, Edge, Brave, Vivaldi and Chromium. |
+| Files in and out | The macOS file index, or your user folder on Windows | Counts by type only, never names. |
 | Shell hook | Added by you | Also saves the folder and the exit code. `secondshift start` prints the line. |
+
+Scripts built from your routines run in bash. On Windows that needs [Git for Windows](https://git-scm.com).
 
 Commands without a time are left out, because there is no way to tell which week they belong to.

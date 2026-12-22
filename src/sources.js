@@ -50,6 +50,12 @@ export function parseFish(text) {
   return out;
 }
 
+/** What PowerShell remembers. It saves no times, so these are only counted, to say that the hook is missing. */
+export function parsePowerShell(text) {
+  return text.replace(/^\ufeff/, '').replace(/`\r?\n/g, '\u0000').split(/\r?\n/).filter((l) => l.trim())
+    .map((line) => event('powershell', null, line.replace(/\u0000/g, '\n')));
+}
+
 /** Shell commands Claude Code ran, from its session transcripts. */
 export function parseClaude(text) {
   const out = [];
@@ -73,7 +79,8 @@ export function parseHook(text) {
   return text.split('\x1e').map((r) => r.replace(/^\n/, '')).filter(Boolean).flatMap((record) => {
     const [ts, exit, session, cwd, ...cmd] = record.split('\x1f');
     if (!cmd.length || !Number(ts)) return [];
-    return [event('hook', Number(ts) * 1000, cmd.join('\x1f'), { cwd, session, exit: Number(exit) })];
+    // PowerShell marks its session, because its commands do not always work in bash.
+    return [event(session.startsWith('ps-') ? 'powershell' : 'hook', Number(ts) * 1000, cmd.join('\x1f'), { cwd, session, exit: Number(exit) })];
   });
 }
 
@@ -100,6 +107,7 @@ export function collect({ home, dataDir, since, until = Date.now() }) {
     ...read(path.join(home, '.zsh_history'), parseZsh),
     ...read(path.join(home, '.bash_history'), parseBash, 'utf8'),
     ...read(path.join(home, '.local/share/fish/fish_history'), parseFish, 'utf8'),
+    ...read(path.join(home, 'AppData/Roaming/Microsoft/Windows/PowerShell/PSReadLine/ConsoleHost_history.txt'), parsePowerShell, 'utf8'),
   ];
   const claude = walk(path.join(home, '.claude/projects'), since).flatMap((f) => read(f, parseClaude, 'utf8'));
 
