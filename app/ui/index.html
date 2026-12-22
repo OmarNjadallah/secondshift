@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'">
+<title>secondshift</title>
+<link rel="stylesheet" href="style.css">
+<script type="module" src="ui.js"></script>
+</head>
+<body>
+<main>
+  <p id="message" role="alert" hidden></p>
+
+  <section id="setup" hidden>
+    <h1>See what AI could take off your plate</h1>
+    <p>For a week or a month, secondshift notes how you work on this computer. Then you get a report: where your time went, what AI could do instead, and how much time and money that could save.</p>
+    <h2>What it sees</h2>
+    <p>While it is on, it sees every app and website you use, at work and in private. Please read this first.</p>
+    <div class="sees">
+      <div>
+        <h3>It records</h3>
+        <ul>
+          <li>The app in front, and for how long</li>
+          <li>The website, such as linkedin.com</li>
+          <li>When you step away</li>
+          <li>How many files came in and went out, by type</li>
+          <li>For the report: the browser history on this computer, and commands typed in a terminal, if you use one</li>
+        </ul>
+      </div>
+      <div>
+        <h3>It never records</h3>
+        <ul>
+          <li>Screenshots</li>
+          <li>What you type</li>
+          <li>Page titles or full web addresses</li>
+          <li>The names or contents of your files</li>
+          <li>Sites in private windows, or banks and password managers it recognises</li>
+        </ul>
+      </div>
+    </div>
+    <p>Everything stays on this computer. The app has no account and sends nothing. Recordings are deleted after 180 days, or whenever you choose.</p>
+    <form id="begin">
+      <fieldset>
+        <legend>Track for</legend>
+        <label class="choice"><input type="radio" name="days" value="7" checked> 7 days</label>
+        <label class="choice"><input type="radio" name="days" value="30"> 30 days</label>
+      </fieldset>
+      <label class="rate">What is an hour of your time worth, in dollars? You can skip this.
+        <input name="rate" type="number" min="1" step="any" inputmode="decimal" placeholder="40">
+      </label>
+      <label class="check"><input type="checkbox" name="openAtLogin" checked> <span>Open at login, so no day is missed</span></label>
+      <label class="check"><input type="checkbox" name="agreed" required> <span>This is a computer I use myself, and I agree that secondshift records the things listed above</span></label>
+      <p class="note mac">macOS will ask if secondshift may control your browser. Choose OK. It uses this only to read which website is open. After an update, macOS may ask again.</p>
+      <div class="buttons">
+        <button class="primary">Start tracking</button>
+        <button type="button" data-act="sample">See a sample report</button>
+      </div>
+    </form>
+  </section>
+
+  <section id="home" hidden>
+    <h1 id="status"></h1>
+    <p id="detail"></p>
+    <div id="days" aria-hidden="true"></div>
+    <div id="problem" hidden>
+      <p id="problem-text"></p>
+      <button id="problem-button" data-act="allowWebsites">Allow websites</button>
+    </div>
+    <div class="buttons">
+      <button class="primary" id="report" data-act="report">Open report</button>
+      <button id="resume" data-act="resume">Resume</button>
+      <label id="pause">
+        <span class="hide">Pause tracking</span>
+        <select>
+          <option value="">Pause…</option>
+          <option value="hour">For 1 hour</option>
+          <option value="tomorrow">Until tomorrow, 6:00</option>
+          <option value="open">Until I resume</option>
+        </select>
+      </label>
+    </div>
+    <form id="again" hidden>
+      <fieldset>
+        <legend>Track again for</legend>
+        <label class="choice"><input type="radio" name="days" value="7" checked> 7 days</label>
+        <label class="choice"><input type="radio" name="days" value="30"> 30 days</label>
+      </fieldset>
+      <button id="again-button" class="primary">Start tracking</button>
+    </form>
+
+    <h2>Recorded today</h2>
+    <p id="today-total"></p>
+    <ol id="today"></ol>
+
+    <details>
+      <summary>Settings</summary>
+      <form id="settings">
+        <label class="rate">What an hour of your time is worth, in dollars
+          <input name="rate" type="number" min="1" step="any" inputmode="decimal" placeholder="40">
+        </label>
+        <label>Leave these apps and sites out, one on each line
+          <textarea name="exclude" rows="3" placeholder="Messages&#10;example.com"></textarea>
+        </label>
+        <label class="check"><input type="checkbox" name="openAtLogin"> <span>Open at login</span></label>
+        <button>Save settings</button>
+        <span id="saved" role="status"></span>
+      </form>
+      <h3>Your recordings</h3>
+      <div class="buttons">
+        <button data-act="files">Show the files</button>
+        <button data-act="stop" id="stop">Stop tracking</button>
+        <button data-act="deleteAll" class="danger">Delete recordings…</button>
+      </div>
+      <p class="note" id="version"></p>
+    </details>
+  </section>
+</main>
+</body>
+</html>
