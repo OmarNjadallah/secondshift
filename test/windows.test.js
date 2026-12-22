@@ -112,6 +112,10 @@ test('files on Windows are found by type and time, without system folders', () =
   assert.deepEqual([...countTypes(received, under)], [['PDFs', 1]]);
   assert.deepEqual([...countTypes(changed, under)], [['Spreadsheets', 1]]);
   assert.deepEqual(walk(home, 2000, 3000), [[], []]);
+  if (onWindows) {
+    fs.writeFileSync(`${path.join(home, 'Downloads/a.pdf')}:Zone.Identifier`, '[ZoneTransfer]\r\nZoneId=3\r\n');
+    assert.deepEqual(walk(home, now - 60_000, Date.now()).map((l) => l.length), [1, 1], 'Windows says which file was downloaded');
+  }
 });
 
 const shells = (onWindows ? ['powershell.exe', 'pwsh.exe'] : ['pwsh']).filter((s) => !spawnSync(s, ['-NoProfile', '-Command', 'exit']).error);
