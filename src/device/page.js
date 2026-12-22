@@ -115,7 +115,7 @@ function plan(list) {
 <li><strong>Days 61 to 90, spread it:</strong> ${rest.length > 1 ? `add ${names(rest.slice(1))}. ` : ''}Run this report again and compare the scorecard.</li></ul>`;
 }
 
-export function page(a, { days, patterns = [], sampleData = false, redesigns = [], kpi = null } = {}) {
+export function page(a, { days, patterns = [], sampleData = false, redesigns = [], kpi = null, files = null } = {}) {
   const work = a.rows.filter((r) => r.saves && r.hours > 0);
   const max = Math.max(...a.rows.map((r) => r.hours), 0.001);
   const none = a.hours === 0;
@@ -164,6 +164,9 @@ ${none ? '<p>Start tracking with <code>secondshift start</code>, then come back 
 ${kpi ? scorecard(kpi) : ''}
 <h2>Where the time went</h2>
 <div class="bars">${bars}</div>
+${files?.length ? `<h2>What came in and what went out</h2>
+<p class="soft">Files on this computer. Only the counts are used, never names or contents. A file you changed several times counts once.</p>
+<div class="scroll"><table><thead><tr><th>Type</th><th class="r">Received or downloaded</th><th class="r">Made or changed</th></tr></thead><tbody>${files.map((f) => `<tr><td>${esc(f.type)}</td><td class="r">${f.received}</td><td class="r">${f.made}</td></tr>`).join('')}</tbody></table></div>` : ''}
 ${redesigns.length ? `<h2>Rethink the work, not just the tools</h2>
 <p>${esc(REDESIGN_FACT.text)} (<a href="${REDESIGN_FACT.url}">${esc(REDESIGN_FACT.source)}</a>)</p>
 ${twoWays(a, kpi)}

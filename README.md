@@ -118,6 +118,7 @@ The risk and secret checks are pattern matching. They are careful, but they are 
 | Claude Code | `~/.claude/projects` | Only the shell commands it ran. |
 | Chrome, Arc, Brave, Edge | Their history files | Used for the time before you started tracking. |
 | Apps and windows | Watched live | macOS only. |
+| Files in and out | The macOS file index | Counts by type only, never names. |
 | Shell hook | Added by you | Also saves the folder and the exit code. `secondshift start` prints the line. |
 
 Commands without a time are left out, because there is no way to tell which week they belong to.

@@ -4,6 +4,7 @@ import { study } from '../shift.js';
 import { readSpans } from './activity.js';
 import { advise } from './advise.js';
 import { browserVisits, spansFromPoints } from './browser.js';
+import { filesInOut } from './files.js';
 import { page } from './page.js';
 import { kpis, processes } from './process.js';
 
@@ -42,6 +43,7 @@ export function deviceReport({ home, dataDir, days, now = Date.now(), exists, pl
   const result = study({ home, dataDir, days, now, exists });
   const spans = deviceSpans({ home, dataDir, since: now - days * 86_400_000, until: now, events: result.events, exclude: config.exclude, platform });
   const { advice, redesigns, kpi } = reportData(spans, config, days);
-  const html = page(advice, { days, patterns: result.patterns, sampleData, redesigns, kpi });
+  const files = sampleData ? null : filesInOut({ home, since: now - days * 86_400_000, until: now, platform });
+  const html = page(advice, { files, days, patterns: result.patterns, sampleData, redesigns, kpi });
   return { advice, redesigns, kpi, result, html };
 }

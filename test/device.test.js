@@ -8,6 +8,7 @@ import { Recorder, clean, prune, readSpans, writeSpan } from '../src/device/acti
 import { advise, hops, kindOf } from '../src/device/advise.js';
 import { browserVisits, spansFromPoints } from '../src/device/browser.js';
 import { BENCHMARKS, BLUEPRINTS } from '../src/device/blueprints.js';
+import { filesInOut } from '../src/device/files.js';
 import { flowMap } from '../src/device/draw.js';
 import { deviceReport, deviceSpans, reportData } from '../src/device/index.js';
 import { processes } from '../src/device/process.js';
@@ -210,4 +211,11 @@ test('old commands are deleted too, even after stop, and forget removes the rest
   assert.equal(readSpans(dir, 0, Infinity).length, 1);
   assert.equal(call('forget').status, 0);
   assert.equal(fs.existsSync(log) || fs.existsSync(path.join(dir, 'activity')), false);
+});
+
+test('files in and out are counted once, without system files or names', () => {
+  const search = (home, q) => (q.includes('WhereFroms') ? ['/h/Downloads/a.pdf'] : ['/h/Downloads/a.pdf', '/h/b.xlsx', '/h/Library/c.xlsx', '/h/x/node_modules/r.md', '/h/z.bin']);
+  assert.deepEqual(filesInOut({ home: '/h', since: 0, until: 1, platform: 'darwin', search }),
+    [{ type: 'PDFs', received: 1, made: 0 }, { type: 'Spreadsheets', received: 0, made: 1 }]);
+  assert.equal(filesInOut({ home: '/h', since: 0, until: 1, platform: 'darwin', search: () => null }), null);
 });
