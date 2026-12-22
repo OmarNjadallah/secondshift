@@ -45,7 +45,7 @@ Both need Node 20 or newer. There are no other dependencies.
 
 ## Why it works
 
-- **It starts from what you did,** not from what you think you do. Terminal history, and the commands Claude Code ran for you.
+- **It starts from what you did,** not from what you think you do. Terminal history, and the commands Claude Code and Codex ran for you.
 - **It spots what changes.** `git commit -m "fix cart"` and `git commit -m "add tax"` become one step with an input.
 - **It tests itself.** It learns from the first 70% of your days, then counts how often each automation fits the days it had not seen.
 - **It takes over the regular ones.** Something you do at the same time most days can run by itself, once you approve it.
@@ -71,7 +71,7 @@ The samples show a made-up small business owner. Savings are estimates: where a 
 
 | It notes | It never records |
 | --- | --- |
-| Commands from your shell and Claude Code history | Commands that look like they hold a password or key |
+| Commands from your shell, Claude Code and Codex history | Commands that look like they hold a password or key |
 | With tracking on: the app in front, and the website, such as `github.com` | Screenshots, or what you type |
 | With tracking on: how many files come in and go out, by type | File names, page titles or full web addresses |
 | For the report: your browser history | Sites in private windows, or banks and password managers it recognises |
@@ -86,7 +86,7 @@ The secret and risk checks are pattern matching, so read a script before you app
 
 In no fixed order:
 
-- **More histories:** Codex, Cursor and other agents.
+- **More histories:** Cursor and other agents.
 - **For teams:** a shared memory of how work gets done. Each person approves what they share before anyone else sees it.
 - **Encrypted records.**
 

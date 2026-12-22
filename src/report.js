@@ -1,6 +1,7 @@
 import { readable } from './build.js';
 import { dayKey } from './mine.js';
 import { simpleCommands, tokenize } from './shell.js';
+import { AGENTS } from './sources.js';
 
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 export const clock = (minute) => `${String(Math.floor(minute / 60)).padStart(2, '0')}:${String(minute % 60).padStart(2, '0')}`;
@@ -24,7 +25,7 @@ export function summarize(events) {
   return {
     perDay: [...perDay].sort(([a], [b]) => (a < b ? -1 : 1)),
     top: [...programs].sort((a, b) => b[1] - a[1]).slice(0, 5),
-    byClaude: events.filter((e) => e.source === 'claude').length,
+    agents: Object.keys(AGENTS).map((a) => [a, events.filter((e) => e.source === a).length]).filter(([, n]) => n),
   };
 }
 
@@ -40,9 +41,11 @@ function facts(p) {
   if (p.steps.length > 1) list.push(`${span(p.medianMs)} by hand`);
   if (p.habit) list.push(habitText(p.habit));
   list.push(RISK[p.risk]);
-  if (p.byClaude) list.push('done by Claude Code');
+  if (p.agents.length) list.push(`done by ${p.agents.map((a) => AGENTS[a]).join(' and ')}`);
   return list.join(', ');
 }
+
+const byAgents = (agents) => agents.map(([a, n]) => `${n} by ${AGENTS[a]}`).join(' and ');
 
 export function reportText(r, { color = false } = {}) {
   const paint = (code, s) => (color ? `\x1b[${code}m${s}\x1b[0m` : s);
@@ -55,13 +58,13 @@ export function reportText(r, { color = false } = {}) {
     if (r.undated) out.push(`Your shell saved ${plural(r.undated, 'command')} without a time. The hook fixes that: secondshift start`);
     return `${out.join('\n')}\n`;
   }
-  const { perDay, top, byClaude } = r.summary;
+  const { perDay, top, agents } = r.summary;
   const max = Math.max(...perDay.map(([, n]) => n));
   // A month of bars would push the useful part off the screen.
   for (const [day, n] of perDay.slice(-7)) {
     out.push(`  ${weekday(day).padEnd(12)} ${amber('\u2588'.repeat(Math.max(1, Math.round((n / max) * 28))))} ${n}`);
   }
-  out.push('', `  ${plural(r.events.length, 'command')}${byClaude ? `, ${byClaude} of them by Claude Code` : ''}. Most used: ${top.map(([p]) => p).join(', ')}.`);
+  out.push('', `  ${plural(r.events.length, 'command')}${agents.length ? `, ${byAgents(agents)}` : ''}. Most used: ${top.map(([p]) => p).join(', ')}.`);
   if (r.withSecrets) out.push(dim(`  ${plural(r.withSecrets, 'command')} looked like they held a password or key and were left out.`));
   if (r.undated) out.push(dim(`  ${plural(r.undated, 'command')} had no time saved and were left out.`));
 
@@ -83,7 +86,7 @@ export function reportText(r, { color = false } = {}) {
 
 export function reportMarkdown(r, automations) {
   const out = [`# Shift report, ${plural(r.days, 'day')}`, '',
-    `${plural(r.events.length, 'command')}, ${r.summary.byClaude} by Claude Code.`, '',
+    `${plural(r.events.length, 'command')}, ${byAgents(r.summary.agents) || 'all by you'}.`, '',
     '| Day | Commands |', '| --- | ---: |', ...r.summary.perDay.map(([d, n]) => `| ${weekday(d)} | ${n} |`), ''];
   if (r.backtest) out.push('## Does it hold up?', '', backtestText(r.backtest), '');
   out.push('## Automations', '');

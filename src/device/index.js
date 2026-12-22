@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { study } from '../shift.js';
+import { AGENTS } from '../sources.js';
 import { readSpans } from './activity.js';
 import { advise } from './advise.js';
 import { browserVisits, spansFromPoints } from './browser.js';
@@ -22,7 +23,7 @@ export function readConfig(dataDir) {
 export function deviceSpans({ home, dataDir, since, until, events, exclude, platform }) {
   const watched = readSpans(dataDir, since, until);
   const start = watched[0]?.ts ?? until;
-  const typed = events.filter((e) => e.source !== 'claude' && e.ts < start)
+  const typed = events.filter((e) => !(e.source in AGENTS) && e.ts < start)
     .map((e) => ({ ts: e.ts, app: 'Terminal', title: null, host: null }));
   const visits = start > since ? browserVisits({ home, since, until: start, exclude, platform }) : [];
   return [...spansFromPoints([...typed, ...visits]), ...watched];

@@ -27,7 +27,7 @@ The kinds and their numbers are in [`src/device/advise.js`](../src/device/advise
 
 ## Terminal routines
 
-secondshift also finds commands you keep repeating, including the ones Claude Code runs, and drafts scripts for them:
+secondshift also finds commands you keep repeating, including the ones Claude Code and Codex run, and drafts scripts for them:
 
 ```
   lint-test-push  15 times on 10 days, 2m 40s by hand, weekdays around 12:15, changes things
@@ -65,6 +65,7 @@ Finding routines in the past is easy. So secondshift also tests itself: it learn
 | bash | `~/.bash_history` | Needs `HISTTIMEFORMAT` to be set to have times. |
 | fish | `~/.local/share/fish/fish_history` | Works as is. |
 | Claude Code | `~/.claude/projects` | Only the shell commands it ran. |
+| Codex | `~/.codex/sessions` | Only the shell commands it ran. Sessions Codex has compressed need Node 22.15 or newer. |
 | PowerShell | Added by you, see the shell hook | PowerShell saves no times by itself. Commands that only PowerShell understands do not become scripts. |
 | Chrome, Arc, Brave, Edge | Their history files | Used for the time before you started tracking. |
 | Apps and websites | Watched live | macOS and Windows. Linux gets the terminal and browser history only. |

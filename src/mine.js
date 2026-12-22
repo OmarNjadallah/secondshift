@@ -2,6 +2,7 @@
 
 import { createHash } from 'node:crypto';
 import { isInteractive, isLongRunning, simpleCommands, tokenize } from './shell.js';
+import { AGENTS } from './sources.js';
 
 const GAP_MS = 15 * 60 * 1000;
 const MAX_STEPS = 8;
@@ -17,7 +18,7 @@ export const dayKey = (ts) => {
 };
 
 /** Automations are bash scripts. These mean something else in PowerShell, so such a command is not reused. */
-const onlyPowerShell = (e) => e.source === 'powershell' && /[\\`${}()]|^&/.test(e.cmd);
+const onlyPowerShell = (e) => (e.source === 'powershell' || (e.source === 'codex' && process.platform === 'win32')) && /[\\`${}()]|^&/.test(e.cmd);
 
 function isValue(token) {
   if (/^-/.test(token) || /^[|&;<>]/.test(token)) return false;
@@ -197,7 +198,7 @@ export function mine(events, { limit = 12 } = {}) {
       medianMs: median(best.runs.map((r) => r.at(-1).event.ts - r[0].event.ts)),
       cwd: cwds.size === 1 ? [...cwds][0] : null,
       habit: habitOf(best.runs, days),
-      byClaude: best.runs.every((r) => r[0].event.source === 'claude'),
+      agents: best.runs.every((r) => r[0].event.source in AGENTS) ? [...new Set(best.runs.map((r) => r[0].event.source))] : [],
     });
   }
   return patterns;

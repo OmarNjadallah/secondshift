@@ -28,9 +28,9 @@ export function saveDrafts(store, patterns) {
     // The usage line inside the script has to carry the final name.
     const final = name === p.name ? p : { ...p, ...build({ ...p, name }, { exists: () => true }) };
     store.write(`drafts/${name}`, final.script, 0o700);
-    const { id, runs, days, saved, habit, risk, inputs, usage, byClaude, cwd } = final;
+    const { id, runs, days, saved, habit, risk, inputs, usage, agents, cwd } = final;
     store.state.automations[id] = {
-      id, name, status: 'draft', runs, days, saved, habit, risk, inputs: inputs.length, usage, byClaude, cwd,
+      id, name, status: 'draft', runs, days, saved, habit, risk, inputs: inputs.length, usage, agents, cwd,
       steps: p.steps.length, schedule: null, lastRun: null,
     };
     if (!known) added.push(name);
