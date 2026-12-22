@@ -1,7 +1,8 @@
-// Installs the background job: launchd on macOS, cron on Linux.
+// Installs the background job: launchd on macOS, Task Scheduler on Windows, cron on Linux.
 
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -73,6 +74,65 @@ function removeAgents(home, labels = [LABEL, WATCH]) {
   }
 }
 
+const TASKS = { tick: 'secondshift tick', watch: 'secondshift watch' };
+
+/**
+ * A task for the person who runs this, with no administrator rights. `watch` starts when they sign in.
+ * It is also tried every five minutes, and Windows ignores that while it is still running, so it comes
+ * back if it stops. conhost keeps the console window from showing.
+ */
+export function taskXml(node, entry, dataDir, { command = 'tick', user, home, root = 'C:\\Windows' }) {
+  const watch = command === 'watch';
+  const args = `--headless -- "${node}" "${entry}" ${command} --data-dir "${dataDir}"`;
+  return `<?xml version="1.0" encoding="UTF-16"?>
+<Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
+<RegistrationInfo><Description>${watch ? 'Notes which app is in front' : 'Looks for routines and runs the automations you approved'}. Remove it with: secondshift stop</Description></RegistrationInfo>
+<Triggers>
+${watch ? `<LogonTrigger><Enabled>true</Enabled><UserId>${xml(user)}</UserId></LogonTrigger>\n` : ''}<TimeTrigger><StartBoundary>2026-01-01T00:00:00</StartBoundary><Enabled>true</Enabled><Repetition><Interval>PT5M</Interval></Repetition></TimeTrigger>
+</Triggers>
+<Principals><Principal id="Author"><UserId>${xml(user)}</UserId><LogonType>InteractiveToken</LogonType><RunLevel>LeastPrivilege</RunLevel></Principal></Principals>
+<Settings>
+<MultipleInstancesPolicy>IgnoreNew</MultipleInstancesPolicy>
+<DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries>
+<StopIfGoingOnBatteries>false</StopIfGoingOnBatteries>
+<StartWhenAvailable>true</StartWhenAvailable>
+<ExecutionTimeLimit>${watch ? 'PT0S' : 'PT2H'}</ExecutionTimeLimit>
+</Settings>
+<Actions Context="Author"><Exec><Command>${xml(root)}\\System32\\conhost.exe</Command><Arguments>${xml(args)}</Arguments><WorkingDirectory>${xml(home)}</WorkingDirectory></Exec></Actions>
+</Task>
+`;
+}
+
+const schtasks = (...args) => spawnSync('schtasks.exe', args, { encoding: 'utf8', windowsHide: true });
+
+function removeTasks(commands = ['tick', 'watch']) {
+  // These fail when there is nothing to stop or remove, and that is fine.
+  for (const command of commands) {
+    // `tick` ends by itself, and it may be the one that is asking.
+    if (command === 'watch') schtasks('/end', '/tn', TASKS.watch);
+    schtasks('/delete', '/tn', TASKS[command], '/f');
+  }
+}
+
+function installTasks({ home, dataDir, entry, device }) {
+  removeTasks();
+  const { USERDOMAIN: domainName, SystemRoot: root } = process.env;
+  const name = os.userInfo().username;
+  const user = domainName ? `${domainName}\\${name}` : name;
+  for (const command of device ? ['tick', 'watch'] : ['tick']) {
+    const file = path.join(dataDir, `task-${command}.xml`);
+    fs.writeFileSync(file, `\ufeff${taskXml(process.execPath, entry, dataDir, { command, user, home, root })}`, 'utf16le');
+    const r = schtasks('/create', '/tn', TASKS[command], '/xml', file, '/f');
+    fs.rmSync(file, { force: true });
+    if (r.error || r.status !== 0) {
+      removeTasks();
+      throw new Error(`Task Scheduler could not add the background job: ${(r.error?.message ?? r.stderr).trim()}`);
+    }
+  }
+  // `start` does the first tick itself, so only the watcher has to begin now.
+  if (device) schtasks('/run', '/tn', TASKS.watch);
+}
+
 /** Returns how it was installed, or null when this machine has neither launchd nor cron. */
 export function installService({ home, dataDir, entry, device = true, platform = process.platform }) {
   if (platform === 'darwin') {
@@ -92,7 +152,10 @@ export function installService({ home, dataDir, entry, device = true, platform =
     }
     return 'launchd';
   }
-  if (platform === 'win32') return null;
+  if (platform === 'win32') {
+    installTasks({ home, dataDir, entry, device });
+    return 'Task Scheduler';
+  }
   const table = readCron();
   if (table === null) return null;
   writeCron([withoutCron(table), cronLine(process.execPath, entry, dataDir)].filter(Boolean).join('\n'));
@@ -105,7 +168,11 @@ export function removeService({ home, keepSchedule = false, platform = process.p
     removeAgents(home, keepSchedule ? [WATCH] : undefined);
     return;
   }
-  if (platform === 'win32' || keepSchedule) return;
+  if (platform === 'win32') {
+    removeTasks(keepSchedule ? ['watch'] : undefined);
+    return;
+  }
+  if (keepSchedule) return;
   const table = readCron();
   if (table?.includes(MARK)) writeCron(withoutCron(table));
 }

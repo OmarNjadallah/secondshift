@@ -16,16 +16,30 @@ export function readHealth(dataDir) {
   try { return JSON.parse(fs.readFileSync(path.join(activityDir(dataDir), 'health.json'), 'utf8')); } catch { return null; }
 }
 
+/** Calls `then` when the process that started this one is gone. */
+export function whenOrphaned(then, parent = process.ppid, every = 1000) {
+  const timer = setInterval(() => {
+    try { process.kill(parent, 0); } catch (e) { if (e.code === 'ESRCH') { clearInterval(timer); then(); } }
+  }, every);
+  timer.unref();
+  return () => clearInterval(timer);
+}
+
 export async function watch({ dataDir, exclude, windowTitles = false, look = sample, rounds = Infinity, every = EVERY }) {
   const recorder = new Recorder((span) => writeSpan(dataDir, span), { exclude, every, keepTitles: windowTitles });
   let stopping = false;
   const stop = () => { stopping = true; recorder.flush(); process.exit(0); };
   process.once('SIGTERM', stop);
   process.once('SIGINT', stop);
+  // Windows has no SIGTERM. This is what arrives when the console closes or you sign out.
+  process.once('SIGHUP', stop);
+  // Task Scheduler only ends the program it started, which is the hidden console around this one.
+  const forgetParent = process.platform === 'win32' ? whenOrphaned(stop) : () => {};
   const blocked = {};
   for (let n = 0; n < rounds && !stopping; n++) {
     // macOS shows its permission questions on the first look, and waits for the answer.
-    const seen = look({ timeout: n === 0 ? 120_000 : 8000, windowTitles });
+    // On Windows the first look also starts the helper.
+    const seen = await look({ timeout: n === 0 ? 120_000 : 8000, windowTitles });
     const now = Date.now();
     if (seen.error) recorder.flush();
     else {
@@ -39,4 +53,6 @@ export async function watch({ dataDir, exclude, windowTitles = false, look = sam
   recorder.flush();
   process.off('SIGTERM', stop);
   process.off('SIGINT', stop);
+  process.off('SIGHUP', stop);
+  forgetParent();
 }

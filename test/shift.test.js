@@ -5,6 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { bash } from '../src/build.js';
 import { demoHistory } from '../src/demo.js';
 import { cardSvg } from '../src/report.js';
 import { cronLine, plist, withoutCron } from '../src/service.js';
@@ -115,12 +116,12 @@ test('background job definitions are escaped, and other cron lines survive', () 
 test('the bash hook records folder, exit code and command', () => {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'ss-'));
   const cli = path.join(path.dirname(fileURLToPath(import.meta.url)), '../bin/secondshift.js');
-  const env = { PATH: process.env.PATH, HOME: home, SECONDSHIFT_HOME: path.join(home, 'data'), PS1: '$ ' };
+  const env = { PATH: process.env.PATH, SystemRoot: process.env.SystemRoot, HOME: home, SECONDSHIFT_HOME: path.join(home, 'data'), PS1: '$ ' };
   fs.mkdirSync(path.join(home, 'data'));
   const hook = spawnSync(process.execPath, [cli, 'hook', 'bash'], { env, encoding: 'utf8' }).stdout;
   fs.writeFileSync(path.join(home, 'rc'), hook);
   const input = 'cd /tmp\nfalse\necho "a  b"\nexit\n';
-  spawnSync('bash', ['--noprofile', '--rcfile', path.join(home, 'rc'), '-i'], { env, input, encoding: 'utf8' });
+  bash(['--noprofile', '--rcfile', path.join(home, 'rc'), '-i'], { env, input, encoding: 'utf8' });
   const rows = fs.readFileSync(path.join(home, 'data/commands.log'), 'utf8').split('\x1e\n').filter(Boolean).map((r) => r.split('\x1f'));
   assert.deepEqual(rows.map((r) => [r[1], r[3] === '/tmp', r[4]]), [['0', false, 'cd /tmp'], ['1', true, 'false'], ['0', true, 'echo "a  b"']]);
 });
@@ -134,7 +135,7 @@ test('the command line works end to end on a real history file', () => {
   });
   fs.writeFileSync(path.join(home, '.zsh_history'), `${recent.join('\n')}\n`);
   const cli = path.join(path.dirname(fileURLToPath(import.meta.url)), '../bin/secondshift.js');
-  const call = (...args) => spawnSync(process.execPath, [cli, ...args], { cwd: home, encoding: 'utf8', env: { ...process.env, HOME: home, SECONDSHIFT_HOME: path.join(home, 'data') } });
+  const call = (...args) => spawnSync(process.execPath, [cli, ...args], { cwd: home, encoding: 'utf8', env: { ...process.env, HOME: home, USERPROFILE: home, SECONDSHIFT_HOME: path.join(home, 'data') } });
   const first = call();
   assert.equal(first.status, 0, first.stderr);
   const name = /^ {2}(\S+) {2}3 times/m.exec(first.stdout)[1];

@@ -6,7 +6,7 @@ import path from 'node:path';
 import { test } from 'node:test';
 import { Recorder, clean, prune, readSpans, writeSpan } from '../src/device/activity.js';
 import { advise, hops, kindOf } from '../src/device/advise.js';
-import { browserVisits, spansFromPoints } from '../src/device/browser.js';
+import { browserVisits, query, spansFromPoints } from '../src/device/browser.js';
 import { BENCHMARKS, BLUEPRINTS } from '../src/device/blueprints.js';
 import { filesInOut } from '../src/device/files.js';
 import { flowMap } from '../src/device/draw.js';
@@ -17,6 +17,8 @@ import { readHealth, watch } from '../src/device/watch.js';
 import { demoSpans } from '../src/demo.js';
 
 const T = new Date(2026, 0, 5, 9, 0).getTime();
+// Node 20 does not have it.
+const sqlite = process.getBuiltinModule?.('node:sqlite');
 const temp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'ss-'));
 const span = (min, secs, app, host = null, title = null) => ({ ts: T + min * 60_000, secs, app, host, title });
 
@@ -49,7 +51,8 @@ test('spans survive a round trip, a broken last line and stay private on disk', 
   const file = path.join(dir, 'activity/2026-01-05.jsonl');
   fs.appendFileSync(file, '{"ts": 12');
   assert.equal(readSpans(dir, T - 1, T + 1).length, 1);
-  assert.equal(fs.statSync(file).mode & 0o077, 0);
+  // Windows has no modes. There the folder inside your user folder is what keeps others out.
+  if (process.platform !== 'win32') assert.equal(fs.statSync(file).mode & 0o077, 0);
 });
 
 test('the watcher records, and remembers what macOS blocked', async () => {
@@ -92,16 +95,22 @@ test('hopping between two places is found once per round trip', () => {
   assert.equal(hops(day(0)).length, 0, 'one day is not a habit');
 });
 
-test('history is read while the browser has it, and long gaps are capped', { skip: spawnSync('sqlite3', ['-version']).error ? 'needs sqlite3' : false }, () => {
+test('history is read while the browser has it, and long gaps are capped', { skip: sqlite || !spawnSync('sqlite3', ['-version']).error ? false : 'needs SQLite' }, () => {
   const home = temp();
-  const dir = path.join(home, 'Library/Application Support/Google/Chrome/Default');
-  fs.mkdirSync(dir, { recursive: true });
+  const dirs = ['Library/Application Support/Google/Chrome/Default', 'AppData/Local/Google/Chrome/User Data/Default'].map((d) => path.join(home, d));
+  dirs.forEach((d) => fs.mkdirSync(d, { recursive: true }));
   const at = (min) => (T + min * 60_000 + 11_644_473_600_000) * 1000;
   const sql = `create table urls(id integer, url text, title text); create table visits(id integer, url integer, visit_time integer);
     insert into urls values (1,'https://mail.google.com/a','Inbox'),(2,'https://github.com/x','X');
     insert into visits values (1,1,${at(0)}),(2,2,${at(1)}),(3,1,${at(-9999)});`;
-  assert.equal(spawnSync('sqlite3', [path.join(dir, 'History'), sql]).status, 0);
-  const visits = browserVisits({ home, since: T - 1000, until: T + 3_600_000, platform: 'darwin' });
+  const file = path.join(dirs[0], 'History');
+  if (sqlite) { const db = new sqlite.DatabaseSync(file); db.exec(sql); db.close(); }
+  else assert.equal(spawnSync('sqlite3', [file, sql]).status, 0);
+  fs.copyFileSync(file, path.join(dirs[1], 'History'));
+  const read = (platform) => browserVisits({ home, since: T - 1000, until: T + 3_600_000, platform });
+  const visits = read('darwin');
+  assert.deepEqual(read('win32'), visits);
+  assert.equal(query(path.join(home, 'nothing here'), 'select * from urls'), null);
   assert.deepEqual(visits.map((v) => [Math.round(v.ts), v.host]), [[T, 'mail.google.com'], [T + 60_000, 'github.com']]);
   assert.deepEqual(spansFromPoints(visits).map((s) => s.secs), [60, 180]);
 });
@@ -208,7 +217,7 @@ test('old commands are deleted too, even after stop, and forget removes the rest
   writeSpan(dir, { ...span(0, 60, 'A'), ts: Date.now() });
   fs.writeFileSync(log, row(now - 300 * 86_400, 'old one') + row(now, 'new\none'));
   const cli = path.resolve(import.meta.dirname, '../bin/secondshift.js');
-  const call = (c) => spawnSync(process.execPath, [cli, c], { encoding: 'utf8', env: { ...process.env, HOME: home, SECONDSHIFT_HOME: dir } });
+  const call = (c) => spawnSync(process.execPath, [cli, c], { encoding: 'utf8', env: { ...process.env, HOME: home, USERPROFILE: home, SECONDSHIFT_HOME: dir } });
   assert.equal(call('list').status, 0);
   assert.equal(fs.readFileSync(log, 'utf8'), row(now, 'new\none'));
   assert.equal(readSpans(dir, 0, Infinity).length, 1);
@@ -221,14 +230,4 @@ test('files in and out are counted once, without system files or names', () => {
   assert.deepEqual(filesInOut({ home: '/h', since: 0, until: 1, platform: 'darwin', search }),
     [{ type: 'PDFs', received: 1, made: 0 }, { type: 'Spreadsheets', received: 0, made: 1 }]);
   assert.equal(filesInOut({ home: '/h', since: 0, until: 1, platform: 'darwin', search: () => null }), null);
-});
-
-test('start refuses while the desktop app is tracking', () => {
-  const home = temp();
-  fs.writeFileSync(path.join(home, 'app.pid'), String(process.pid));
-  const cli = path.resolve(import.meta.dirname, '../bin/secondshift.js');
-  const r = spawnSync(process.execPath, [cli, 'start'], { encoding: 'utf8', env: { ...process.env, HOME: home, SECONDSHIFT_HOME: home } });
-  assert.equal(r.status, 1);
-  assert.match(r.stderr, /already tracking/);
-  assert.equal(fs.existsSync(path.join(home, 'app')), false);
 });

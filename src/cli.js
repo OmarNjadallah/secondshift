@@ -6,6 +6,7 @@ import { parseArgs } from 'node:util';
 import { readHealth, watch } from './device/watch.js';
 import { deviceReport, readConfig } from './device/index.js';
 import { range, roughly, time } from './device/page.js';
+import { bash } from './build.js';
 import { demoHistory, demoSpans } from './demo.js';
 import { forget, prune, writeSpan } from './device/activity.js';
 import { hookLine, hookScript } from './hook.js';
@@ -37,21 +38,13 @@ const HELP = `secondshift tracks how you work, shows what AI could do for you, a
   secondshift drop <name>         never suggest it again
 
   secondshift card [file.svg]     a picture to share: counts only, no commands
-  secondshift hook <zsh|bash>     print the shell hook
+  secondshift hook <zsh|bash|powershell>  print the shell hook
 
 Leave something out: add "exclude": ["app or site"] to ~/.secondshift/config.json, then start again.
 Everything stays in ~/.secondshift. Nothing is sent anywhere.`;
 
 const KEEP_DAYS = 180;
 const say = (s) => process.stdout.write(`${s}\n`);
-
-/** The desktop app writes its process id here while it tracks. */
-function appIsTracking(dataDir) {
-  let pid;
-  try { pid = Number(fs.readFileSync(path.join(dataDir, 'app.pid'), 'utf8')); } catch { return false; }
-  if (!Number.isInteger(pid) || pid <= 0) return false;
-  try { process.kill(pid, 0); return true; } catch (e) { return e.code === 'EPERM'; }
-}
 
 const reportFile = (dataDir) => path.join(dataDir, 'reports', 'latest.html');
 
@@ -78,12 +71,12 @@ export async function main(argv) {
     options: {
       days: { type: 'string', default: '7' }, schedule: { type: 'boolean' }, 'allow-changes': { type: 'boolean' },
       'terminal-only': { type: 'boolean' }, rate: { type: 'string' }, 'no-open': { type: 'boolean' },
-      help: { type: 'boolean', short: 'h' }, version: { type: 'boolean', short: 'v' },
+      'data-dir': { type: 'string' }, help: { type: 'boolean', short: 'h' }, version: { type: 'boolean', short: 'v' },
     },
   });
   const [command, name] = running ? argv : positionals;
   const home = os.homedir();
-  const dataDir = path.resolve(process.env.SECONDSHIFT_HOME || path.join(home, '.secondshift'));
+  const dataDir = path.resolve(opt['data-dir'] || process.env.SECONDSHIFT_HOME || path.join(home, '.secondshift'));
   const color = Boolean(process.stdout.isTTY) && !process.env.NO_COLOR;
   const days = Number(opt.days);
   if (!Number.isInteger(days) || days < 1 || days > 366) throw new Error('--days must be a whole number from 1 to 366');
@@ -123,7 +116,10 @@ export async function main(argv) {
       change(new Store(dataDir), (s) => { saveDrafts(s, result.patterns); s.save(); });
       say(advice.hours ? `Tracked ${time(advice.hours)}. AI could save you ${range(advice.saves, roughly)}.` : 'Nothing tracked yet. Begin with: secondshift start');
       say(`Report: ${reportFile(dataDir)}`);
-      if (process.platform === 'darwin' && !opt['no-open']) spawnSync('open', [reportFile(dataDir)]);
+      if (!opt['no-open']) {
+        if (process.platform === 'darwin') spawnSync('open', [reportFile(dataDir)]);
+        if (process.platform === 'win32') spawnSync('explorer.exe', [reportFile(dataDir)]);
+      }
       return 0;
     }
 
@@ -154,7 +150,6 @@ export async function main(argv) {
     }
 
     case 'start': {
-      if (appIsTracking(dataDir)) throw new Error('the secondshift app is already tracking. Stop it there first, or everything is recorded twice');
       const entry = installApp(dataDir);
       change(new Store(dataDir), (s) => {
         s.state.period = { start: Date.now(), days };
@@ -162,19 +157,24 @@ export async function main(argv) {
         s.state.lastMined = 0;
         s.save();
       });
-      const device = process.platform === 'darwin' && !opt['terminal-only'];
+      const windows = process.platform === 'win32';
+      const device = (process.platform === 'darwin' || windows) && !opt['terminal-only'];
       const how = installService({ home, dataDir, entry, device });
       tick(new Store(dataDir), { home });
-      const shell = path.basename(process.env.SHELL ?? '');
+      const shell = path.basename(process.env.SHELL ?? (windows ? 'powershell' : '')).replace(/\.exe$/, '');
       say(how
         ? `Tracking for ${days} days. The background job runs every 5 minutes (${how}).`
         : `Tracking for ${days} days, but this machine has no cron or launchd. Have your scheduler run this every 5 minutes:\n  ${process.execPath} ${entry} tick`);
       if (device) {
         say('\nIt notes which app and website is in front, and for how long. It never takes screenshots or reads what you type.');
-        say('macOS will ask whether "node" may control your browser. Allow it to see which website is open.');
-      } else if (!opt['terminal-only']) say('\nApps and windows are tracked on macOS only for now. Here it uses your terminal and browser history.');
+        if (!windows) say('macOS will ask whether "node" may control your browser. Allow it to see which website is open.');
+      } else if (!opt['terminal-only']) say('\nApps and windows are tracked on macOS and Windows only for now. Here it uses your terminal and browser history.');
       if (['zsh', 'bash'].includes(shell)) {
         say(`\nFor better results, add this line to ~/.${shell}rc. It saves the time, folder and result of each command:\n  ${hookLine(shell, process.execPath, entry)}`);
+      }
+      if (shell === 'powershell') {
+        say(`\nFor better results, add this line to your PowerShell profile (notepad $PROFILE). It saves the time, folder and result of each command:\n  ${hookLine(shell, process.execPath, entry)}`);
+        say('If PowerShell says that running scripts is disabled: Set-ExecutionPolicy -Scope CurrentUser RemoteSigned');
       }
       say('\nCheck on it: secondshift status');
       return 0;
@@ -225,7 +225,8 @@ export async function main(argv) {
             const fresh = Date.now() - health.ts < 180_000;
             say(fresh && !health.error ? 'Watching apps, windows and websites.' : `Not watching apps right now${health.error ? `: ${health.error}` : ''}.`);
             if (health.blocked?.titles) say('  Window titles are blocked. Turn on "node" in System Settings > Privacy & Security > Accessibility.');
-            if (health.blocked?.browser) say('  Websites are blocked. Turn on your browser under "node" in System Settings > Privacy & Security > Automation.');
+            if (health.blocked?.browser && process.platform === 'win32') say('  Your browser does not share its address bar, so websites are not sorted.');
+            else if (health.blocked?.browser) say('  Websites are blocked. Turn on your browser under "node" in System Settings > Privacy & Security > Automation.');
           }
           if (period.lastReport) say(`Last report: ${period.lastReport}`);
         }
@@ -267,7 +268,8 @@ export async function main(argv) {
       const store = new Store(dataDir);
       const a = store.find(needName());
       if (a.status !== 'approved') throw new Error(`approve it first: secondshift approve ${name}`);
-      const r = spawnSync('bash', [store.path('bin', name), ...argv.slice(2)], { stdio: 'inherit' });
+      const r = bash([store.path('bin', name), ...argv.slice(2)], { stdio: 'inherit' });
+      if (r.error) throw r.error;
       return r.status ?? 1;
     }
 

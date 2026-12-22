@@ -1,6 +1,16 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
+/** On Windows a virus scanner can hold a file for a moment, and then it cannot be replaced. */
+export function replace(from, to) {
+  for (let attempt = 0; ; attempt++) {
+    try { fs.renameSync(from, to); return; } catch (e) {
+      if (process.platform !== 'win32' || attempt === 9 || !['EPERM', 'EACCES', 'EBUSY'].includes(e.code)) throw e;
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 50);
+    }
+  }
+}
+
 export class Store {
   constructor(dir) {
     this.dir = dir;
@@ -18,7 +28,7 @@ export class Store {
     fs.mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 });
     const temp = `${file}.${process.pid}.tmp`;
     fs.writeFileSync(temp, content, { mode });
-    fs.renameSync(temp, file);
+    replace(temp, file);
     return file;
   }
 

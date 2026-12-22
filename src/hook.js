@@ -1,3 +1,5 @@
+import path from 'node:path';
+
 // Shell code that saves each command with its time, folder and exit code.
 // Commands that start with a space are not saved, as in most shells.
 
@@ -34,10 +36,40 @@ _secondshift_prompt() {
 }
 PROMPT_COMMAND="_secondshift_prompt\${PROMPT_COMMAND:+;$PROMPT_COMMAND}"`;
 
-export function hookScript(shell, dataDir) {
+const ps = (s) => `'${s.replace(/'/g, "''")}'`;
+
+// Wraps the prompt you already have. PowerShell itself knows when the last command started.
+const powershell = (dataDir) => `$global:_ss = @{ Log = ${ps(path.join(dataDir, 'commands.log'))}; Id = [int](Get-History -Count 1).Id; Dir = $PWD.ProviderPath; Prompt = $function:prompt }
+function global:prompt {
+  $ok = $?; $code = $global:LASTEXITCODE
+  $h = Get-History -Count 1
+  if ($h -and $h.Id -ne $_ss.Id) {
+    $_ss.Id = $h.Id
+    if (-not $h.CommandLine.StartsWith(' ')) {
+      $exit = if ($ok) { 0 } elseif ($code) { $code } else { 1 }
+      $ts = ([DateTimeOffset]$h.StartExecutionTime).ToUnixTimeSeconds()
+      $row = ($ts, $exit, "ps-$PID", $_ss.Dir, $h.CommandLine) -join [string][char]31
+      # Another window may be writing at the same moment. Losing one row is better than an error on screen.
+      try { [IO.File]::AppendAllText($_ss.Log, $row + [char]30 + "\`n") } catch { }
+    }
+  }
+  $_ss.Dir = $PWD.ProviderPath
+  $global:LASTEXITCODE = $code
+  & $_ss.Prompt
+}
+`;
+
+/** C:\\Users\\me as Git Bash writes it: /c/Users/me. Its PATH cannot hold a colon inside a folder. */
+export const unixPath = (p) => p.replace(/^([A-Za-z]):/, (_, d) => `/${d.toLowerCase()}`).replace(/\\/g, '/');
+
+export function hookScript(shell, folder) {
+  if (shell === 'powershell') return powershell(folder);
+  const dataDir = process.platform === 'win32' ? unixPath(folder) : folder;
   const body = { zsh: ZSH, bash: BASH }[shell];
-  if (!body) throw new Error('the hook supports zsh and bash. fish already saves the time of each command');
+  if (!body) throw new Error('the hook supports zsh, bash and powershell. fish already saves the time of each command');
   return `_ss_log=${sh(`${dataDir}/commands.log`)}\nexport PATH=${sh(`${dataDir}/bin`)}:"$PATH"\n${body}\n`;
 }
 
-export const hookLine = (shell, node, entry) => `eval "$(${sh(node)} ${sh(entry)} hook ${shell})"`;
+export const hookLine = (shell, node, entry) => (shell === 'powershell'
+  ? `Invoke-Expression ((& ${ps(node)} ${ps(entry)} hook powershell) -join "\`n")`
+  : `eval "$(${sh(node)} ${sh(entry)} hook ${shell})"`);

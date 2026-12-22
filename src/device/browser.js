@@ -13,11 +13,42 @@ const FOLDERS = {
     'Brave Browser': 'Library/Application Support/BraveSoftware/Brave-Browser',
     'Microsoft Edge': 'Library/Application Support/Microsoft Edge',
   },
+  win32: {
+    'Google Chrome': 'AppData/Local/Google/Chrome/User Data',
+    'Microsoft Edge': 'AppData/Local/Microsoft/Edge/User Data',
+    'Brave Browser': 'AppData/Local/BraveSoftware/Brave-Browser/User Data',
+    Vivaldi: 'AppData/Local/Vivaldi/User Data',
+    Chromium: 'AppData/Local/Chromium/User Data',
+  },
   linux: { 'Google Chrome': '.config/google-chrome', Chromium: '.config/chromium', 'Brave Browser': '.config/BraveSoftware/Brave-Browser' },
 };
 // Chrome counts microseconds from 1601.
 const EPOCH = 11_644_473_600_000;
 const toChrome = (ms) => Math.round((ms + EPOCH) * 1000);
+
+/** Node's own SQLite. Null on versions that do not have it yet. */
+function sqlite() {
+  // It prints a warning about being new, which means nothing to the person reading the report.
+  const warn = process.emitWarning;
+  process.emitWarning = () => {};
+  try { return process.getBuiltinModule?.('node:sqlite') ?? null; } catch { return null; } finally { process.emitWarning = warn; }
+}
+
+/** Rows, or null when the file cannot be read. */
+export function query(file, sql, lib = sqlite()) {
+  // "immutable" reads past the lock a running browser holds, and never writes.
+  const source = `${pathToFileURL(file)}?immutable=1`;
+  if (lib) {
+    let db;
+    try {
+      db = new lib.DatabaseSync(source, { readOnly: true });
+      return db.prepare(sql).all();
+    } catch { /* Older versions do not take an address. Try the program instead. */ } finally { db?.close(); }
+  }
+  const r = spawnSync('sqlite3', ['-json', source, sql], { encoding: 'utf8', maxBuffer: 1 << 28, windowsHide: true });
+  if (r.error || r.status !== 0) return null;
+  return r.stdout.trim() ? JSON.parse(r.stdout) : [];
+}
 
 export function browserVisits({ home, since, until, exclude = [], platform = process.platform }) {
   const visits = [];
@@ -28,14 +59,12 @@ export function browserVisits({ home, since, until, exclude = [], platform = pro
     for (const profile of profiles) {
       const file = path.join(root, profile, 'History');
       if (!fs.existsSync(file)) continue;
-      // "immutable" reads past the lock a running browser holds, and never writes.
-      const sql = `select v.visit_time as t, u.url as url, u.title as title from visits v join urls u on u.id = v.url
+      // In milliseconds, because the full number is too large for JavaScript.
+      const sql = `select v.visit_time / 1000 as t, u.url as url, u.title as title from visits v join urls u on u.id = v.url
         where v.visit_time between ${toChrome(since)} and ${toChrome(until)} order by v.visit_time`;
-      const r = spawnSync('sqlite3', ['-json', `${pathToFileURL(file)}?immutable=1`, sql], { encoding: 'utf8', maxBuffer: 1 << 28 });
-      if (r.error || r.status !== 0 || !r.stdout.trim()) continue;
-      for (const row of JSON.parse(r.stdout)) {
+      for (const row of query(file, sql) ?? []) {
         const seen = clean({ app, title: row.title, url: row.url }, exclude);
-        if (seen) visits.push({ ts: row.t / 1000 - EPOCH, ...seen });
+        if (seen) visits.push({ ts: row.t - EPOCH, ...seen });
       }
     }
   }
