@@ -92,6 +92,18 @@ It follows each change from first commit to release, shows which step takes long
 
 It needs the [GitHub command line](https://cli.github.com), uses only what your team can already see on GitHub, saves nothing, and never times a person. It is new, and has not been tried on a real team yet.
 
+## Hand work to a teammate's agent
+
+Your agent drafts what was done and what is needed next. You read it and send it. Your teammate reads it and accepts it, and only then does their agent see it.
+
+```sh
+secondshift handoff setup ana ~/Shared/handoffs   # a folder your team already shares
+secondshift handoff send <id>                     # read your agent's draft, then sign it
+secondshift handoff accept <id>                   # read what arrived, then let your agent see it
+```
+
+Handoffs are signed files in that folder. They are **not encrypted**, so anyone who can open the folder can read them. This is new, and no real team has used it yet. [What it protects against, and what it does not](SECURITY.md#handoffs)
+
 ## What it sees
 
 | It notes | It never records |
@@ -112,7 +124,7 @@ The secret and risk checks are pattern matching, so read a script before you app
 In no fixed order:
 
 - **More histories:** Cursor and other agents.
-- **For teams:** a shared memory of how work gets done. Each person approves what they share before anyone else sees it. It would also follow work outside GitHub, such as an invoice, from person to person.
+- **A shared memory for teams** of how work gets done. As with handoffs, each person approves what they share. It would also follow work outside GitHub, such as an invoice, from person to person.
 - **Encrypted records.**
 
 Missing something? [Ask for it](https://github.com/OmarNjadallah/secondshift/issues/new/choose), or [add it](CONTRIBUTING.md). A new source is one small parser.
