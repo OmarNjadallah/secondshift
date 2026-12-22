@@ -76,6 +76,11 @@ Scripts built from your routines run in bash. On Windows that needs [Git for Win
 
 Commands without a time are left out, because there is no way to tell which week they belong to.
 
+## On a Mac
+
+- **Websites:** read live from Chrome, Edge, Brave, Vivaldi, Arc and Chromium, and only from windows that say they are not private.
+- **Safari and Firefox:** they count as an app, without the site, because they do not say whether a window is private.
+
 ## On Windows
 
 - **Websites:** read live from Chrome, Edge, Brave, Vivaldi and Chromium. Other browsers count as an app, without the site. The address comes from the browser's accessibility interface, not from the page, and only the site name is kept.

@@ -133,6 +133,6 @@ Missing something? [Ask for it](https://github.com/OmarNjadallah/secondshift/iss
 
 - This is a first version and has run on few computers. Please [report what breaks](https://github.com/OmarNjadallah/secondshift/issues/new/choose).
 - zsh and bash only save times if you turn that on. [Which history works, and how](docs/how-it-works.md#what-it-reads)
-- App and website tracking is for Mac and Windows. Linux uses terminal and browser history.
+- App and website tracking is for Mac and Windows. Safari and Firefox count as apps, without the site, because they do not say which windows are private. Linux uses terminal and browser history.
 
 MIT licensed. If it finds something you were tired of typing, a star helps the next person find it.

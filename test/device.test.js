@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
+import vm from 'node:vm';
+import { script } from '../src/device/sample.js';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -230,4 +232,26 @@ test('files in and out are counted once, without system files or names', () => {
   assert.deepEqual(filesInOut({ home: '/h', since: 0, until: 1, platform: 'darwin', search }),
     [{ type: 'PDFs', received: 1, made: 0 }, { type: 'Spreadsheets', received: 0, made: 1 }]);
   assert.equal(filesInOut({ home: '/h', since: 0, until: 1, platform: 'darwin', search: () => null }), null);
+});
+
+test('on a Mac, only a window that says it is normal gives its site and title', () => {
+  const no = () => { throw new Error('not allowed'); };
+  const look = (app, window, titles = true) => {
+    const $ = { CGEventSourceSecondsSinceLastEventType: () => 0, NSWorkspace: { sharedWorkspace: { frontmostApplication: { isNil: () => false, localizedName: app } } } };
+    const tab = { name: () => 'Page', url: () => 'https://x.example/a' };
+    const Application = (name) => (name === 'System Events'
+      ? { processes: { whose: () => [{ windows: [{ name: () => 'Title from macOS' }] }] } }
+      : { windows: [{ activeTab: tab, ...window }], documents: [tab] });
+    return JSON.parse(vm.runInNewContext(script(titles), { ObjC: { import() {}, unwrap: (x) => x }, $, Application }));
+  };
+  const got = (...a) => { const r = look(...a); return [r.url, r.title, r.hidden]; };
+  const shown = ['https://x.example/a', 'Page', false];
+  const nothing = [null, null, true];
+  assert.deepEqual(got('Google Chrome', { mode: () => 'normal' }), shown);
+  assert.deepEqual(got('Arc', { mode: no, incognito: () => false }), shown);
+  for (const w of [{ mode: () => 'incognito' }, { mode: no, incognito: () => true }, { mode: no, incognito: no }, {}]) assert.deepEqual(got('Google Chrome', w), nothing);
+  for (const app of ['Safari', 'Firefox', 'Tor Browser']) assert.deepEqual(got(app, {}), nothing);
+  const denied = look('Google Chrome', { activeTab: { name: no, url: no } });
+  assert.deepEqual([denied.blocked, denied.title, denied.url], [['browser'], null, null]);
+  assert.equal(look('Notes', {}).title, 'Title from macOS');
 });
