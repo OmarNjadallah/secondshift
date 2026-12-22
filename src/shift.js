@@ -80,6 +80,10 @@ export function isDue(automation, now) {
   return late >= 0 && late <= LATE_MINUTES;
 }
 
+/**
+ * When the period is over it writes the report and stops looking, because the person agreed to a set
+ * number of days. Automations they scheduled keep running.
+ */
 export function tick(store, { home, now = Date.now(), exists, onPeriodEnd } = {}) {
   if (!store.state.period) return { ran: [], added: [] };
   if (!store.lock()) return { ran: [], added: [], busy: true };
@@ -100,6 +104,7 @@ export function tick(store, { home, now = Date.now(), exists, onPeriodEnd } = {}
 
     let added = [];
     const { period } = store.state;
+    if (period.ended) return { ran, added };
     const ended = now >= period.start + period.days * DAY;
     if (ended || now - store.state.lastMined >= HOUR) {
       const result = study({
@@ -110,11 +115,11 @@ export function tick(store, { home, now = Date.now(), exists, onPeriodEnd } = {}
       if (ended) {
         const file = store.write(`reports/${dayKey(now)}.md`, reportMarkdown(result, store.list()));
         period.lastReport = onPeriodEnd?.({ days: period.days, now }) ?? file;
-        period.start = now;
+        period.ended = now;
       }
       store.save();
     }
-    return { ran, added };
+    return { ran, added, finished: ended };
   } finally {
     store.unlock();
   }

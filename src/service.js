@@ -66,8 +66,8 @@ function writeCron(table) {
 const agent = (home, label) => path.join(home, 'Library/LaunchAgents', `${label}.plist`);
 const domain = () => `gui/${process.getuid()}`;
 
-function removeAgents(home) {
-  for (const label of [LABEL, WATCH]) {
+function removeAgents(home, labels = [LABEL, WATCH]) {
+  for (const label of labels) {
     spawnSync('launchctl', ['bootout', `${domain()}/${label}`]);
     fs.rmSync(agent(home, label), { force: true });
   }
@@ -99,12 +99,13 @@ export function installService({ home, dataDir, entry, device = true, platform =
   return 'cron';
 }
 
-export function removeService({ home, platform = process.platform }) {
+/** With keepSchedule, only the watching stops, so scheduled automations still run. */
+export function removeService({ home, keepSchedule = false, platform = process.platform }) {
   if (platform === 'darwin') {
-    removeAgents(home);
+    removeAgents(home, keepSchedule ? [WATCH] : undefined);
     return;
   }
-  if (platform === 'win32') return;
+  if (platform === 'win32' || keepSchedule) return;
   const table = readCron();
   if (table?.includes(MARK)) writeCron(withoutCron(table));
 }

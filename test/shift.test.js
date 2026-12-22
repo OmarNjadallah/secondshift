@@ -67,13 +67,15 @@ test('the background job runs an approved automation once a day, at its time, an
   assert.deepEqual(go(time(14, 1, 3)), [a.name], 'again on Monday');
 });
 
-test('the background job drafts, writes a report when the period ends, and starts the next', () => {
+test('the background job drafts, writes a report when the period ends, and then stops', () => {
   const { home, store } = setup();
   store.state.automations = {};
   store.state.period = { start: NOW - 14 * DAY, days: 14 };
   assert.ok(tick(store, { home, now: NOW, exists: () => true }).added.length);
   assert.match(fs.readFileSync(store.state.period.lastReport, 'utf8'), /# Shift report/);
-  assert.equal(store.state.period.start, NOW);
+  assert.equal(store.state.period.ended, NOW);
+  store.state.automations = {};
+  assert.deepEqual(tick(store, { home, now: NOW + DAY, exists: () => true }).added, [], 'no more studying afterwards');
 });
 
 test('what you dropped stays dropped, and what you approved is not rewritten', () => {
@@ -147,4 +149,12 @@ test('the command line works end to end on a real history file', () => {
 test('on macOS the watcher is kept alive, and the job is timed', () => {
   assert.match(plist('/n', '/x', '/d', 'watch'), /dev\.secondshift\.watch[\s\S]*<string>watch<\/string>[\s\S]*KeepAlive/);
   assert.match(plist('/n', '/x', '/d'), /dev\.secondshift\.tick[\s\S]*StartInterval/);
+});
+
+test('a scheduled automation keeps running after the tracking period', () => {
+  const { home, store } = setup();
+  const a = named(store, 'changes');
+  approve(store, a.name, { schedule: true, allowChanges: true });
+  store.state.period = { start: NOW - 20 * DAY, days: 14, ended: NOW - DAY };
+  assert.deepEqual(tick(store, { home, now: new Date(2026, 0, 16, 14, 1).getTime(), exists: () => true }).ran, [a.name]);
 });

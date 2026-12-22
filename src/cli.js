@@ -197,6 +197,13 @@ export async function main(argv) {
         home,
         onPeriodEnd: ({ days: length, now }) => { makeReport({ home, dataDir, days: length, now }); return reportFile(dataDir); },
       });
+      if (r.finished) {
+        const scheduled = new Store(dataDir).list().some((a) => a.schedule);
+        // Last, because removing the job can end this very process.
+        say('The tracking period is over. The report is ready.');
+        removeService({ home, keepSchedule: scheduled });
+        return 0;
+      }
       if (r.ran.length || r.added.length) say(`ran: ${r.ran.join(', ') || 'none'}; new drafts: ${r.added.join(', ') || 'none'}`);
       return 0;
     }
@@ -207,7 +214,10 @@ export async function main(argv) {
       const { period, lastMined } = store.state;
       if (command === 'status') {
         if (!period) say('Not tracking. Begin with: secondshift start --days 7');
-        else {
+        else if (period.ended) {
+          say(`Finished ${period.days} days of tracking on ${new Date(period.ended).toLocaleDateString()}. It is not recording now.`);
+          if (period.lastReport) say(`Report: ${period.lastReport}`);
+        } else {
           const day = Math.min(period.days, Math.floor((Date.now() - period.start) / 86_400_000) + 1);
           say(`Day ${day} of ${period.days}. Last looked: ${lastMined ? new Date(lastMined).toLocaleString() : 'not yet'}.`);
           const health = readHealth(dataDir);
