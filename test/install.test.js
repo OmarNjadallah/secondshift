@@ -40,5 +40,5 @@ test('every command the skill uses exists', () => {
   const cli = read('src/cli.js');
   const used = new Set([...read('SKILL.md').matchAll(/`?CLI ([a-z]+)/g)].map((m) => m[1]));
   assert.ok(used.size > 5);
-  for (const c of used) assert.ok(cli.includes(`case '${c}'`), c);
+  for (const c of used) assert.ok(cli.includes(`case '${c}'`) || cli.includes(`argv[0] === '${c}'`), c);
 });
