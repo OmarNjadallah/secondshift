@@ -1,0 +1,43 @@
+// One look at the screen's front window. A fresh osascript each time, because a
+// long-lived one keeps reporting whichever app was in front when it started.
+
+import { spawnSync } from 'node:child_process';
+
+const CHROMIUM = ['Google Chrome', 'Google Chrome Beta', 'Chromium', 'Brave Browser', 'Microsoft Edge', 'Vivaldi', 'Arc'];
+
+const SCRIPT = `
+ObjC.import('AppKit');
+ObjC.import('CoreGraphics');
+const out = { app: null, title: null, url: null, hidden: false, idle: 0, blocked: [] };
+out.idle = Number($.CGEventSourceSecondsSinceLastEventType(1, 4294967295));
+const front = $.NSWorkspace.sharedWorkspace.frontmostApplication;
+if (!front.isNil()) out.app = ObjC.unwrap(front.localizedName);
+if (${JSON.stringify(CHROMIUM)}.includes(out.app)) {
+  try {
+    const w = Application(out.app).windows[0];
+    try { out.hidden = w.mode() === 'incognito'; } catch (e) {}
+    const tab = w.activeTab;
+    out.title = tab.name();
+    out.url = tab.url();
+  } catch (e) { out.blocked.push('browser'); }
+} else if (out.app === 'Safari') {
+  try {
+    const d = Application('Safari').documents[0];
+    out.title = d.name();
+    out.url = d.url();
+  } catch (e) { out.blocked.push('browser'); }
+}
+if (out.app && !out.title) {
+  try {
+    out.title = Application('System Events').processes.whose({ frontmost: true })[0].windows[0].name();
+  } catch (e) { if (/assistive|not allowed|-1719|-1743|-25211/i.test(String(e))) out.blocked.push('titles'); }
+}
+JSON.stringify(out);
+`;
+
+export function sample({ timeout = 8000 } = {}) {
+  const r = spawnSync('osascript', ['-l', 'JavaScript', '-e', SCRIPT], { encoding: 'utf8', timeout });
+  if (r.error) return { error: r.error.code === 'ETIMEDOUT' ? 'timeout' : r.error.message };
+  if (r.status !== 0) return { error: r.stderr.trim().split('\n').at(-1) };
+  try { return JSON.parse(r.stdout); } catch { return { error: 'unreadable answer from osascript' }; }
+}

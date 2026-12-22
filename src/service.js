@@ -6,6 +6,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const LABEL = 'dev.secondshift.tick';
+const WATCH = 'dev.secondshift.watch';
 const MARK = '# secondshift';
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -25,15 +26,16 @@ export function installApp(dataDir) {
 const xml = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 const sh = (s) => `'${s.replace(/'/g, `'\\''`)}'`;
 
-export function plist(node, entry, dataDir) {
-  const args = [node, entry, 'tick'].map((a) => `<string>${xml(a)}</string>`).join('');
+/** `tick` wakes every five minutes. `watch` stays on, and macOS starts it again if it stops. */
+export function plist(node, entry, dataDir, command = 'tick') {
+  const args = [node, entry, command].map((a) => `<string>${xml(a)}</string>`).join('');
   return `<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
-<key>Label</key><string>${LABEL}</string>
+<key>Label</key><string>${command === 'watch' ? WATCH : LABEL}</string>
 <key>ProgramArguments</key><array>${args}</array>
 <key>EnvironmentVariables</key><dict><key>SECONDSHIFT_HOME</key><string>${xml(dataDir)}</string></dict>
-<key>StartInterval</key><integer>300</integer>
+${command === 'watch' ? '<key>KeepAlive</key><true/><key>ProcessType</key><string>Background</string>' : '<key>StartInterval</key><integer>300</integer>'}
 <key>RunAtLoad</key><true/>
 </dict></plist>
 `;
@@ -61,17 +63,33 @@ function writeCron(table) {
   if (r.status !== 0) throw new Error(`cannot write your crontab: ${r.stderr.trim()}`);
 }
 
-const agent = (home) => path.join(home, 'Library/LaunchAgents', `${LABEL}.plist`);
+const agent = (home, label) => path.join(home, 'Library/LaunchAgents', `${label}.plist`);
 const domain = () => `gui/${process.getuid()}`;
 
+function removeAgents(home) {
+  for (const label of [LABEL, WATCH]) {
+    spawnSync('launchctl', ['bootout', `${domain()}/${label}`]);
+    fs.rmSync(agent(home, label), { force: true });
+  }
+}
+
 /** Returns how it was installed, or null when this machine has neither launchd nor cron. */
-export function installService({ home, dataDir, entry, platform = process.platform }) {
+export function installService({ home, dataDir, entry, device = true, platform = process.platform }) {
   if (platform === 'darwin') {
-    fs.mkdirSync(path.dirname(agent(home)), { recursive: true });
-    fs.writeFileSync(agent(home), plist(process.execPath, entry, dataDir));
-    spawnSync('launchctl', ['bootout', `${domain()}/${LABEL}`]);
-    const r = spawnSync('launchctl', ['bootstrap', domain(), agent(home)], { encoding: 'utf8' });
-    if (r.status !== 0) throw new Error(`launchctl could not start the background job: ${r.stderr.trim()}`);
+    fs.mkdirSync(path.join(home, 'Library/LaunchAgents'), { recursive: true });
+    removeAgents(home);
+    for (const [label, command] of device ? [[LABEL, 'tick'], [WATCH, 'watch']] : [[LABEL, 'tick']]) {
+      const file = agent(home, label);
+      fs.writeFileSync(file, plist(process.execPath, entry, dataDir, command));
+      // Right after a bootout, launchd can refuse the same label for a moment.
+      let r;
+      for (let attempt = 0; attempt < 5; attempt++) {
+        r = spawnSync('launchctl', ['bootstrap', domain(), file], { encoding: 'utf8' });
+        if (r.status === 0) break;
+        spawnSync('sleep', ['1']);
+      }
+      if (r.status !== 0) throw new Error(`launchctl could not start the background job: ${r.stderr.trim()}`);
+    }
     return 'launchd';
   }
   if (platform === 'win32') return null;
@@ -83,8 +101,7 @@ export function installService({ home, dataDir, entry, platform = process.platfo
 
 export function removeService({ home, platform = process.platform }) {
   if (platform === 'darwin') {
-    spawnSync('launchctl', ['bootout', `${domain()}/${LABEL}`]);
-    fs.rmSync(agent(home), { force: true });
+    removeAgents(home);
     return;
   }
   if (platform === 'win32') return;

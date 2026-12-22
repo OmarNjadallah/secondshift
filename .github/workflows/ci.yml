@@ -25,5 +25,7 @@ jobs:
       - name: Start and stop the real background job
         run: |
           node bin/secondshift.js start --days 7
+          sleep 20
           node bin/secondshift.js status
+          node bin/secondshift.js report --rate 40 --no-open
           node bin/secondshift.js stop

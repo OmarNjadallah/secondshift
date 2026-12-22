@@ -143,3 +143,8 @@ test('the command line works end to end on a real history file', () => {
   assert.ok(fs.existsSync(path.join(home, 'from-script')));
   assert.match(call('nonsense').stderr, /unknown command/);
 });
+
+test('on macOS the watcher is kept alive, and the job is timed', () => {
+  assert.match(plist('/n', '/x', '/d', 'watch'), /dev\.secondshift\.watch[\s\S]*<string>watch<\/string>[\s\S]*KeepAlive/);
+  assert.match(plist('/n', '/x', '/d'), /dev\.secondshift\.tick[\s\S]*StartInterval/);
+});

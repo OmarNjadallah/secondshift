@@ -1,0 +1,125 @@
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { test } from 'node:test';
+import { Recorder, clean, readSpans, writeSpan } from '../src/device/activity.js';
+import { advise, hops, kindOf } from '../src/device/advise.js';
+import { browserVisits, spansFromPoints } from '../src/device/browser.js';
+import { deviceReport, deviceSpans } from '../src/device/index.js';
+import { money, page, range, time } from '../src/device/page.js';
+import { readHealth, watch } from '../src/device/watch.js';
+import { demoSpans } from '../src/demo.js';
+
+const T = new Date(2026, 0, 5, 9, 0).getTime();
+const temp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'ss-'));
+const span = (min, secs, app, host = null, title = null) => ({ ts: T + min * 60_000, secs, app, host, title });
+
+test('private things keep only the app name, and full addresses are never kept', () => {
+  const chrome = (url, title = 'T', extra = {}) => clean({ app: 'Google Chrome', url, title, ...extra });
+  assert.deepEqual(chrome('https://www.github.com/x?key=1'), { app: 'Google Chrome', title: 'T', host: 'github.com' });
+  const hidden = { app: 'Google Chrome', title: null, host: null };
+  assert.deepEqual(chrome('https://a.co', 'T', { hidden: true }), hidden);
+  assert.deepEqual(chrome('https://online.mybank.com/x'), hidden);
+  assert.deepEqual(chrome('https://a.co', 'password: hunter22'), hidden);
+  assert.deepEqual(clean({ app: '1Password', title: 'Work login' }), { app: '1Password', title: null, host: null });
+  assert.equal(clean({ app: 'Messages', title: 'x' }, ['messages']), null);
+  assert.equal(clean({ app: 'loginwindow' }), null);
+});
+
+test('the recorder joins samples, and does not count breaks or sleep', () => {
+  const out = [];
+  const r = new Recorder((s) => out.push(s));
+  const see = (sec, app, idle = 0) => r.add({ app, title: app, idle }, T + sec * 1000);
+  see(10, 'A'); see(20, 'A'); see(30, 'B'); see(40, 'B', 500); see(50, 'B', 510); see(8000, 'B'); r.flush();
+  assert.deepEqual(out.map((s) => [s.app, s.secs]), [['A', 20], ['B', 10], ['B', 20]]);
+  out.length = 0;
+  see(8010, 'zoom.us', 900); r.flush();
+  assert.equal(out.length, 1, 'listening in a meeting is not a break');
+});
+
+test('spans survive a round trip, a broken last line and stay private on disk', () => {
+  const dir = temp();
+  writeSpan(dir, span(0, 60, 'A'));
+  const file = path.join(dir, 'activity/2026-01-05.jsonl');
+  fs.appendFileSync(file, '{"ts": 12');
+  assert.equal(readSpans(dir, T - 1, T + 1).length, 1);
+  assert.equal(fs.statSync(file).mode & 0o077, 0);
+});
+
+test('the watcher records, and remembers what macOS blocked', async () => {
+  const dir = temp();
+  const looks = [{ app: 'A', title: null, idle: 0, blocked: ['titles'] }, { app: 'A', title: null, idle: 0 }];
+  await watch({ dataDir: dir, exclude: [], rounds: 2, every: 0.01, look: () => looks.shift() });
+  assert.equal(readHealth(dir).blocked.titles, true);
+  assert.ok(fs.existsSync(path.join(dir, 'activity')));
+});
+
+test('work is sorted by site first, then app, and unknown stays unknown', () => {
+  const kind = (app, host, title) => kindOf({ app, host, title });
+  assert.equal(kind('Google Chrome', 'docs.google.com', 'Q1 - Google Sheets'), 'sheets');
+  assert.equal(kind('Google Chrome', 'docs.google.com', 'Plan - Google Docs'), 'writing');
+  assert.equal(kind('Google Chrome', 'mail.google.com'), 'email');
+  assert.equal(kind('Google Chrome', 'notgithub.com'), 'research');
+  assert.equal(kind('Google Chrome', null), 'other');
+  assert.equal(kind('Code', null), 'coding');
+  assert.equal(kind('Claude', null), 'ai');
+});
+
+test('the sums: hours, savings, cost and worth agree with each other', () => {
+  const spans = [span(0, 36000, 'Mail'), span(700, 7200, 'Music'), span(900, 3600, 'zoom.us')];
+  const a = advise(spans, { rate: 50 });
+  assert.equal(a.hours, 13);
+  assert.ok(Math.abs(a.saves[0] - 0.7) < 1e-9 && Math.abs(a.saves[1] - 1.8) < 1e-9, 'only email counts');
+  assert.ok(Math.abs(a.cost - 10 * (0.15 * 2 + 0.015 * 10)) < 1e-9);
+  assert.ok(Math.abs(a.worth[1] - (1.8 * 50 - a.cost)) < 1e-9);
+  assert.equal(a.monthly, null, 'one day says nothing about a month');
+  assert.equal(advise(spans).worth, null);
+  assert.ok(Math.abs(advise(spans, { kinds: { email: { saves: [0.5, 0.5] } } }).saves[0] - 5) < 1e-9);
+});
+
+test('hopping between two places is found once per round trip', () => {
+  const day = (d) => Array.from({ length: 7 }, (_, i) => span(d * 1440 + i * 2, 120, i % 2 ? 'Mail' : 'Numbers'));
+  assert.deepEqual(hops([...day(0), ...day(1)]).map((h) => [h.places, h.trips, h.days]), [[['Mail', 'Numbers'], 6, 2]]);
+  assert.equal(hops(day(0)).length, 0, 'one day is not a habit');
+});
+
+test('history is read while the browser has it, and long gaps are capped', { skip: spawnSync('sqlite3', ['-version']).error ? 'needs sqlite3' : false }, () => {
+  const home = temp();
+  const dir = path.join(home, 'Library/Application Support/Google/Chrome/Default');
+  fs.mkdirSync(dir, { recursive: true });
+  const at = (min) => (T + min * 60_000 + 11_644_473_600_000) * 1000;
+  const sql = `create table urls(id integer, url text, title text); create table visits(id integer, url integer, visit_time integer);
+    insert into urls values (1,'https://mail.google.com/a','Inbox'),(2,'https://github.com/x','X');
+    insert into visits values (1,1,${at(0)}),(2,2,${at(1)}),(3,1,${at(-9999)});`;
+  assert.equal(spawnSync('sqlite3', [path.join(dir, 'History'), sql]).status, 0);
+  const visits = browserVisits({ home, since: T - 1000, until: T + 3_600_000, platform: 'darwin' });
+  assert.deepEqual(visits.map((v) => [Math.round(v.ts), v.host]), [[T, 'mail.google.com'], [T + 60_000, 'github.com']]);
+  assert.deepEqual(spansFromPoints(visits).map((s) => s.secs), [60, 180]);
+});
+
+test('history is only used for the time before tracking began', () => {
+  const dir = temp();
+  writeSpan(dir, span(60, 600, 'Mail'));
+  const events = [0, 90].map((m) => ({ ts: T + m * 60_000, source: 'zsh', cmd: 'x' })).concat({ ts: T + 1000, source: 'claude', cmd: 'y' });
+  const got = deviceSpans({ home: dir, dataDir: dir, since: T - 1, until: T + 7_200_000, events, exclude: [], platform: 'darwin' });
+  assert.deepEqual(got.map((s) => s.app), ['Terminal', 'Mail']);
+});
+
+test('the page escapes names, leaves out window titles, and works when empty', () => {
+  const html = page(advise([span(0, 7200, '<b>Mail</b>', null, 'Secret plan')], { rate: 10 }), { days: 7 });
+  assert.doesNotMatch(html, /<b>Mail|Secret plan/);
+  assert.match(page(advise([]), { days: 7 }), /Nothing tracked yet/);
+  const dir = temp();
+  fs.mkdirSync(path.join(dir, 'data'));
+  demoSpans().forEach((s) => writeSpan(path.join(dir, 'data'), s));
+  const r = deviceReport({ home: dir, dataDir: path.join(dir, 'data'), days: 14, platform: 'linux' });
+  assert.match(r.html, /mail\.google\.com and docs|docs\.google\.com and mail/);
+});
+
+test('numbers read well', () => {
+  assert.deepEqual([time(0.5), time(2), time(1.25)], ['30m', '2h', '1h 15m']);
+  assert.deepEqual([money(-3.5), money(1234.4), money(-0.001)], ['\u2212$3.50', '$1,234', '$0.00']);
+  assert.equal(range([1, 1], time), '1h');
+});

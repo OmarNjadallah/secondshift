@@ -80,7 +80,7 @@ export function isDue(automation, now) {
   return late >= 0 && late <= LATE_MINUTES;
 }
 
-export function tick(store, { home, now = Date.now(), exists } = {}) {
+export function tick(store, { home, now = Date.now(), exists, onPeriodEnd } = {}) {
   if (!store.state.period) return { ran: [], added: [] };
   if (!store.lock()) return { ran: [], added: [], busy: true };
   try {
@@ -109,7 +109,7 @@ export function tick(store, { home, now = Date.now(), exists } = {}) {
       store.state.lastMined = now;
       if (ended) {
         const file = store.write(`reports/${dayKey(now)}.md`, reportMarkdown(result, store.list()));
-        period.lastReport = file;
+        period.lastReport = onPeriodEnd?.({ days: period.days, now }) ?? file;
         period.start = now;
       }
       store.save();

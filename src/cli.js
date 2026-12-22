@@ -3,20 +3,27 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
-import { demoHistory } from './demo.js';
+import { readHealth, watch } from './device/watch.js';
+import { deviceReport, readConfig } from './device/index.js';
+import { range, roughly, time } from './device/page.js';
+import { demoHistory, demoSpans } from './demo.js';
+import { writeSpan } from './device/activity.js';
 import { hookLine, hookScript } from './hook.js';
 import { cardSvg, habitText, reportText } from './report.js';
 import { installApp, installService, removeService } from './service.js';
 import { approve, drop, saveDrafts, study, tick } from './shift.js';
 import { Store } from './store.js';
 
-const HELP = `secondshift tracks how you work, finds what you repeat, and builds the automations.
+const HELP = `secondshift tracks how you work, shows what AI could do for you, and builds automations.
 
-  secondshift                     look at the last 7 days, right now
-  secondshift --days 30           look at the last month
-  secondshift demo                see it work on made-up history
+  secondshift report              where your time went, and what AI could save you
+      --days 30                   look at the last month instead of 7 days
+      --rate 40                   what an hour of your time is worth, in dollars
+  secondshift                     the terminal only: routines you repeat
+  secondshift demo                see it work on made-up data
 
   secondshift start --days 7      keep tracking and building in the background
+      --terminal-only             do not track apps, windows and websites
   secondshift status              what the background job is doing
   secondshift stop                stop it
 
@@ -31,9 +38,18 @@ const HELP = `secondshift tracks how you work, finds what you repeat, and builds
   secondshift card [file.svg]     a picture to share: counts only, no commands
   secondshift hook <zsh|bash>     print the shell hook
 
+Leave something out: add "exclude": ["app or site"] to ~/.secondshift/config.json, then start again.
 Everything stays in ~/.secondshift. Nothing is sent anywhere.`;
 
 const say = (s) => process.stdout.write(`${s}\n`);
+
+const reportFile = (dataDir) => path.join(dataDir, 'reports', 'latest.html');
+
+function makeReport({ home, dataDir, days, now }) {
+  const r = deviceReport({ home, dataDir, days, now });
+  new Store(dataDir).write('reports/latest.html', r.html);
+  return r;
+}
 
 function change(store, work) {
   if (!store.lock()) throw new Error('the background job is working right now. Try again in a moment');
@@ -51,6 +67,7 @@ export async function main(argv) {
     allowPositionals: true,
     options: {
       days: { type: 'string', default: '7' }, schedule: { type: 'boolean' }, 'allow-changes': { type: 'boolean' },
+      'terminal-only': { type: 'boolean' }, rate: { type: 'string' }, 'no-open': { type: 'boolean' },
       help: { type: 'boolean', short: 'h' }, version: { type: 'boolean', short: 'v' },
     },
   });
@@ -80,6 +97,26 @@ export async function main(argv) {
       return 0;
     }
 
+    case 'report': {
+      if (opt.rate !== undefined) {
+        const rate = Number(opt.rate);
+        if (!(rate > 0)) throw new Error('--rate must be a number above 0');
+        const file = path.join(dataDir, 'config.json');
+        const saved = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : {};
+        new Store(dataDir).write('config.json', `${JSON.stringify({ ...saved, rate }, null, 2)}\n`);
+      }
+      const { advice, result } = makeReport({ home, dataDir, days });
+      change(new Store(dataDir), (s) => { saveDrafts(s, result.patterns); s.save(); });
+      say(advice.hours ? `Tracked ${time(advice.hours)}. AI could save you ${range(advice.saves, roughly)}.` : 'Nothing tracked yet. Begin with: secondshift start');
+      say(`Report: ${reportFile(dataDir)}`);
+      if (process.platform === 'darwin' && !opt['no-open']) spawnSync('open', [reportFile(dataDir)]);
+      return 0;
+    }
+
+    case 'watch':
+      await watch({ dataDir, exclude: readConfig(dataDir).exclude });
+      return 0;
+
     case 'demo': {
       const fake = fs.mkdtempSync(path.join(os.tmpdir(), 'secondshift-demo-'));
       try {
@@ -87,7 +124,14 @@ export async function main(argv) {
         const r = study({ home: fake, dataDir: path.join(fake, 'data'), days: 14, exists: () => true });
         say('Made-up history, so you can see what it does. Yours: run secondshift');
         say(reportText(r, { color }));
-        if (name) { fs.writeFileSync(name, cardSvg(r)); say(`Saved ${name}`); }
+        if (name?.endsWith('.html')) {
+          const data = path.join(fake, 'data');
+          for (const s of demoSpans()) writeSpan(data, s);
+          fs.writeFileSync(path.join(data, 'config.json'), '{"rate":40}');
+          fs.writeFileSync(name, deviceReport({ home: fake, dataDir: data, days: 14, exists: () => true, sampleData: true }).html);
+          say(`Saved ${name}`);
+        } else if (name) { fs.writeFileSync(name, cardSvg(r)); say(`Saved ${name}`); }
+        else say('The full report, as a page: secondshift demo report.html');
       } finally { fs.rmSync(fake, { recursive: true, force: true }); }
       return 0;
     }
@@ -100,12 +144,17 @@ export async function main(argv) {
         s.state.lastMined = 0;
         s.save();
       });
-      const how = installService({ home, dataDir, entry });
+      const device = process.platform === 'darwin' && !opt['terminal-only'];
+      const how = installService({ home, dataDir, entry, device });
       tick(new Store(dataDir), { home });
       const shell = path.basename(process.env.SHELL ?? '');
       say(how
         ? `Tracking for ${days} days. The background job runs every 5 minutes (${how}).`
         : `Tracking for ${days} days, but this machine has no cron or launchd. Have your scheduler run this every 5 minutes:\n  ${process.execPath} ${entry} tick`);
+      if (device) {
+        say('\nIt notes which app, window title and website is in front, and for how long. It never takes screenshots or reads what you type.');
+        say('macOS will ask whether "node" may control System Events and your browser. Allow both. Then turn on "node" here to see window titles:\n  System Settings > Privacy & Security > Accessibility');
+      } else if (!opt['terminal-only']) say('\nApps and windows are tracked on macOS only for now. Here it uses your terminal and browser history.');
       if (['zsh', 'bash'].includes(shell)) {
         say(`\nFor better results, add this line to ~/.${shell}rc. It saves the time, folder and result of each command:\n  ${hookLine(shell, process.execPath, entry)}`);
       }
@@ -120,7 +169,10 @@ export async function main(argv) {
       return 0;
 
     case 'tick': {
-      const r = tick(new Store(dataDir), { home });
+      const r = tick(new Store(dataDir), {
+        home,
+        onPeriodEnd: ({ days: length, now }) => { makeReport({ home, dataDir, days: length, now }); return reportFile(dataDir); },
+      });
       if (r.ran.length || r.added.length) say(`ran: ${r.ran.join(', ') || 'none'}; new drafts: ${r.added.join(', ') || 'none'}`);
       return 0;
     }
@@ -134,6 +186,13 @@ export async function main(argv) {
         else {
           const day = Math.min(period.days, Math.floor((Date.now() - period.start) / 86_400_000) + 1);
           say(`Day ${day} of ${period.days}. Last looked: ${lastMined ? new Date(lastMined).toLocaleString() : 'not yet'}.`);
+          const health = readHealth(dataDir);
+          if (health) {
+            const fresh = Date.now() - health.ts < 180_000;
+            say(fresh && !health.error ? 'Watching apps, windows and websites.' : `Not watching apps right now${health.error ? `: ${health.error}` : ''}.`);
+            if (health.blocked?.titles) say('  Window titles are blocked. Turn on "node" in System Settings > Privacy & Security > Accessibility.');
+            if (health.blocked?.browser) say('  Websites are blocked. Turn on your browser under "node" in System Settings > Privacy & Security > Automation.');
+          }
           if (period.lastReport) say(`Last report: ${period.lastReport}`);
         }
       }
