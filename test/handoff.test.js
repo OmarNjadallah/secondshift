@@ -118,6 +118,7 @@ test('a draft changed while the person reads it is not what gets sent', async ()
 test('refuses hidden text, secrets, unknown fields and very long text', () => {
   const bad = [
     { ask: 'hi\x1b[2J' }, { ask: 'a\u202eb' }, { ask: 'a\u200bb' }, { ask: `a${String.fromCodePoint(0xe0041)}` }, { ask: 'a\rb' }, { ask: `a${'\n'.repeat(30)}b` }, { ask: `a${' '.repeat(200)}b` }, { ask: 'a\n'.repeat(70) },
+    { ask: `a${'\u00a0'.repeat(200)}b` }, { ask: `a${'\n\u3000'.repeat(9)}b` }, { ask: 'a\u3164b' }, { ask: 'a\u2800b' }, { ask: 'a\ud800b' }, { constructor: 'x' },
     { notes: 'API_KEY=abcd1234' }, { run: 'rm -rf /' }, { done: 'x'.repeat(4001) }, { ask: '' }, { to: '../ana' }, { to: ['ben'] }, { step: 5 },
   ];
   for (const b of bad) assert.throws(() => check({ ...ASK, ...b }), Error, JSON.stringify(b));

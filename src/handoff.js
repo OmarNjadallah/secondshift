@@ -17,8 +17,8 @@ const DAY = 86_400_000;
 const KEEP = 30 * DAY;
 // Signed together with every message, so a signature made for something else can never count here.
 const PURPOSE = 'secondshift-handoff-v1\n';
-// Text that shows one thing and says another: terminal codes, reversed text, invisible letters.
-const HIDDEN = /[\u0000-\u0008\u000b-\u001f\u007f-\u009f\u00ad\u061c\u180e\u200b-\u200f\u2028-\u202e\u2060-\u206f\ufe00-\ufe0f\ufeff\ufff9-\ufffb]|[\u{e0000}-\u{e0fff}]/u;
+// Text that shows one thing and says another: terminal codes, reversed text, invisible letters, blanks that are not spaces.
+const HIDDEN = /(?![\n\t])[\p{C}\p{Zl}\p{Zp}\p{Default_Ignorable_Code_Point}\u2800]/u;
 
 export const HELP = `secondshift handoff: pass work to a teammate's agent. You approve what goes out and what comes in.
 
@@ -45,7 +45,7 @@ export function check(raw) {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) fail('a handoff must be a JSON object');
   const out = { to: raw.to };
   if (typeof raw.to !== 'string' || !NAME.test(raw.to)) fail('"to" must be a teammate\'s name');
-  for (const key of Object.keys(raw)) if (key !== 'to' && !(key in FIELDS)) fail(`unknown field "${key.replace(/[^\w-]/g, '?').slice(0, 40)}"`);
+  for (const key of Object.keys(raw)) if (key !== 'to' && !Object.hasOwn(FIELDS, key)) fail(`unknown field "${key.replace(/[^\w-]/g, '?').slice(0, 40)}"`);
   for (const [key, max] of Object.entries(FIELDS)) {
     const text = raw[key];
     if (text === undefined) continue;
@@ -53,7 +53,7 @@ export function check(raw) {
     if (text.length > max) fail(`"${key}" is longer than ${max} characters`);
     if (HIDDEN.test(text)) fail(`"${key}" has hidden characters in it`);
     // Blank lines or spaces could push part of a message off the screen the person approves it on.
-    if (/(\r?\n[ \t]*){4}| {40}/.test(text) || text.split('\n').length > 60) fail(`"${key}" has too many lines or too much empty space`);
+    if (/(\n[^\S\n]*){4}|[^\S\n]{40}/.test(text) || text.split('\n').length > 60) fail(`"${key}" has too many lines or too much empty space`);
     if (hasSecret(text)) fail(`"${key}" looks like it holds a password or key`);
     out[key] = text;
   }
@@ -174,7 +174,11 @@ export class Handoffs {
     for (const f of fs.existsSync(dir) ? fs.readdirSync(dir).filter((x) => x.endsWith('.json')) : []) {
       const id = f.slice(0, -5);
       if (ID.test(id) && (this.load('accepted', id) || this.load('closed', id))) continue;
-      try { found.push(this.open(path.join(dir, f))); } catch (e) { bad[e.message] = (bad[e.message] ?? 0) + 1; }
+      try { found.push(this.open(path.join(dir, f))); } catch (e) {
+        // A system error repeats the file name, and anyone with the folder can choose that.
+        const why = e.code ? 'could not be read' : e.message;
+        bad[why] = (bad[why] ?? 0) + 1;
+      }
     }
     return { found: found.sort((a, b) => a.ts - b.ts), bad };
   }
@@ -211,7 +215,9 @@ export class Handoffs {
 async function person(question, word) {
   if (!process.stdin.isTTY || !process.stdout.isTTY) fail('a person has to do this, in their own terminal window');
   const line = createInterface({ input: process.stdin, output: process.stdout });
-  try { return (await line.question(question)).trim() === word; } finally { line.close(); }
+  // Ctrl+D closes the window's input without an answer, and that is a no.
+  const closed = new Promise((resolve) => { line.once('close', () => resolve('')); });
+  try { return (await Promise.race([line.question(question), closed])).trim() === word; } finally { line.close(); }
 }
 
 const day = (ts) => new Date(ts).toISOString().slice(0, 10);
