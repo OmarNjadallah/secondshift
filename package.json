@@ -3,13 +3,34 @@
   "version": "0.1.0",
   "description": "Tracks how you work for a week or a month, finds what you repeat, and builds the automations in the background.",
   "type": "module",
-  "bin": { "secondshift": "bin/secondshift.js" },
-  "files": ["bin", "src"],
-  "engines": { "node": ">=20" },
+  "main": "app/main.js",
+  "bin": {
+    "secondshift": "bin/secondshift.js"
+  },
+  "files": [
+    "bin",
+    "src"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
   "scripts": {
     "test": "node --test test/*.test.js",
-    "demo": "node bin/secondshift.js demo"
+    "demo": "node bin/secondshift.js demo",
+    "app": "electron ."
   },
-  "keywords": ["automation", "cli", "productivity", "shell-history", "claude-code", "local-first"],
-  "license": "MIT"
+  "keywords": [
+    "automation",
+    "cli",
+    "productivity",
+    "shell-history",
+    "claude-code",
+    "local-first"
+  ],
+  "license": "MIT",
+  "author": "the secondshift contributors",
+  "devDependencies": {
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0"
+  }
 }
