@@ -37,7 +37,11 @@ jobs:
         run: |
           git archive --format=tar.gz --prefix=secondshift-main/ -o "$env:RUNNER_TEMP/main.tar.gz" HEAD
           $web = Start-Process python -ArgumentList "-m http.server 8123 --bind 127.0.0.1 --directory $env:RUNNER_TEMP" -PassThru
-          Start-Sleep 3
+          # The first start of Python can take many seconds here.
+          foreach ($try in 1..60) {
+            try { (New-Object Net.Sockets.TcpClient).Connect('127.0.0.1', 8123); break }
+            catch { if ($try -eq 60) { throw 'the test download server did not start' }; Start-Sleep 1 }
+          }
           $env:SECONDSHIFT_FROM = 'http://127.0.0.1:8123/main.tar.gz'
           Get-Content install.ps1 -Raw | Invoke-Expression
           Stop-Process -Id $web.Id
