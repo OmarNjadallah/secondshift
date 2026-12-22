@@ -7,8 +7,9 @@ import { readHealth, watch } from './device/watch.js';
 import { deviceReport, readConfig } from './device/index.js';
 import { range, roughly, time } from './device/page.js';
 import { bash } from './build.js';
-import { demoHistory, demoSpans } from './demo.js';
+import { demoFlow, demoHistory, demoSpans } from './demo.js';
 import { forget, prune, writeSpan } from './device/activity.js';
+import { flow, flowText, readFlow } from './flow.js';
 import { hookLine, hookScript } from './hook.js';
 import { cardSvg, habitText, reportText } from './report.js';
 import { installApp, installService, removeService } from './service.js';
@@ -22,6 +23,10 @@ const HELP = `secondshift tracks how you work, shows what AI could do for you, a
       --rate 40                   what an hour of your time is worth, in dollars
   secondshift                     the terminal only: routines you repeat
   secondshift demo                see it work on made-up data
+
+  secondshift flow [owner/repo]   how a pull request moves through your team, and where it waits
+      --last 30                   how many merged pull requests to look at
+      --demo                      a made-up team
 
   secondshift start --days 7      keep tracking and building in the background
       --terminal-only             do not track apps, windows and websites
@@ -41,7 +46,8 @@ const HELP = `secondshift tracks how you work, shows what AI could do for you, a
   secondshift hook <zsh|bash|powershell>  print the shell hook
 
 Leave something out: add "exclude": ["app or site"] to ~/.secondshift/config.json, then start again.
-Everything stays in ~/.secondshift. Nothing is sent anywhere.`;
+Everything stays in ~/.secondshift, and nothing you did is sent anywhere.
+Only "flow" goes online: it reads the repository through your own gh command, and saves nothing.`;
 
 const KEEP_DAYS = 180;
 const say = (s) => process.stdout.write(`${s}\n`);
@@ -70,7 +76,7 @@ export async function main(argv) {
     allowPositionals: true,
     options: {
       days: { type: 'string', default: '7' }, schedule: { type: 'boolean' }, 'allow-changes': { type: 'boolean' },
-      'terminal-only': { type: 'boolean' }, rate: { type: 'string' }, 'no-open': { type: 'boolean' },
+      'terminal-only': { type: 'boolean' }, rate: { type: 'string' }, last: { type: 'string', default: '30' }, demo: { type: 'boolean' }, 'no-open': { type: 'boolean' },
       'data-dir': { type: 'string' }, help: { type: 'boolean', short: 'h' }, version: { type: 'boolean', short: 'v' },
     },
   });
@@ -146,6 +152,14 @@ export async function main(argv) {
         } else if (name) { fs.writeFileSync(name, cardSvg(r)); say(`Saved ${name}`); }
         else say('The full report, as a page: secondshift demo report.html');
       } finally { fs.rmSync(fake, { recursive: true, force: true }); }
+      return 0;
+    }
+
+    case 'flow': {
+      const last = Number(opt.last);
+      if (!Number.isInteger(last) || last < 1 || last > 200) throw new Error('--last must be a whole number from 1 to 200');
+      if (opt.demo) say('Made-up team, so you can see what it does. Yours: run secondshift flow inside a repository');
+      say(flowText(flow(opt.demo ? demoFlow() : await readFlow({ repo: name, last })), { color }));
       return 0;
     }
 
