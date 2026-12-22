@@ -66,8 +66,15 @@ Finding routines in the past is easy. So secondshift also tests itself: it learn
 | fish | `~/.local/share/fish/fish_history` | Works as is. |
 | Claude Code | `~/.claude/projects` | Only the shell commands it ran. |
 | Chrome, Arc, Brave, Edge | Their history files | Used for the time before you started tracking. |
-| Apps and windows | Watched live | macOS only. |
+| Apps and websites | Watched live | macOS and Windows. Linux gets the terminal and browser history only. |
 | Files in and out | The macOS file index | Counts by type only, never names. |
 | Shell hook | Added by you | Also saves the folder and the exit code. `secondshift start` prints the line. |
 
 Commands without a time are left out, because there is no way to tell which week they belong to.
+
+## On Windows
+
+- **Websites:** read live from Chrome, Edge, Brave, Vivaldi and Chromium. Other browsers count as an app, without the site. The address comes from the browser's accessibility interface, not from the page, and only the site name is kept.
+- **Private windows:** no site is recorded. If secondshift cannot tell whether a window is private, it treats it as private.
+- **Permissions:** no administrator rights are needed. One hidden PowerShell runs while tracking is on. Company computers that lock PowerShell down will block it, and secondshift then says so.
+- **PowerShell commands:** PowerShell does not save when a command ran, so commands only count after you add the hook line that `secondshift start` prints.
