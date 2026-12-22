@@ -15,7 +15,7 @@ Only the newest release gets fixes.
 
 ## What protects you today
 
-- The program has no network code. If you use it through an AI agent, that agent and its AI service see what the program prints.
+- The program has no network code. Only `secondshift flow` goes online: it reads the repository through your own `gh` command, and saves nothing. If you use it through an AI agent, that agent and its AI service see what the program prints.
 - Files in `~/.secondshift` are readable only by your user account.
 - Records are deleted after 180 days, or right away with `secondshift forget`.
 
