@@ -72,6 +72,16 @@ export function writeSpan(dataDir, span) {
   fs.appendFileSync(path.join(dir, `${dayKey(span.ts)}.jsonl`), `${JSON.stringify(span)}\n`, { mode: 0o600 });
 }
 
+/** Delete whole days that are older than needed. Returns how many. */
+export function prune(dataDir, keepDays, now) {
+  let files;
+  try { files = fs.readdirSync(activityDir(dataDir)); } catch { return 0; }
+  const oldest = `${dayKey(now - keepDays * 86_400_000)}.jsonl`;
+  const old = files.filter((f) => /^\d{4}-\d{2}-\d{2}\.jsonl$/.test(f) && f < oldest);
+  for (const f of old) fs.rmSync(path.join(activityDir(dataDir), f), { force: true });
+  return old.length;
+}
+
 export function readSpans(dataDir, since, until) {
   let files;
   try { files = fs.readdirSync(activityDir(dataDir)).sort(); } catch { return []; }

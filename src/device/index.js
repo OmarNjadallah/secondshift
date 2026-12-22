@@ -5,6 +5,7 @@ import { readSpans } from './activity.js';
 import { advise } from './advise.js';
 import { browserVisits, spansFromPoints } from './browser.js';
 import { page } from './page.js';
+import { kpis, processes } from './process.js';
 
 export function readConfig(dataDir) {
   const file = path.join(dataDir, 'config.json');
@@ -13,7 +14,7 @@ export function readConfig(dataDir) {
     if (e.code !== 'ENOENT') throw new Error(`cannot read ${file}: ${e.message}`);
     c = {};
   }
-  return { rate: c.rate ?? null, exclude: c.exclude ?? [], kinds: c.kinds ?? {} };
+  return { rate: c.rate ?? null, exclude: c.exclude ?? [], kinds: c.kinds ?? {}, windowTitles: c.windowTitles === true };
 }
 
 /** Watched time where there is any. Before that, a guess from browser and terminal history. */
@@ -26,10 +27,21 @@ export function deviceSpans({ home, dataDir, since, until, events, exclude, plat
   return [...spansFromPoints([...typed, ...visits]), ...watched];
 }
 
+/**
+ * Everything the report says, as plain data. It holds totals, and names of apps and sites.
+ * It never holds window titles, commands, times of day or single visits.
+ */
+export function reportData(spans, config, days) {
+  const advice = advise(spans, config);
+  const redesigns = processes(spans, config);
+  return { days, advice, redesigns, kpi: kpis(spans, redesigns, advice) };
+}
+
 export function deviceReport({ home, dataDir, days, now = Date.now(), exists, platform, sampleData }) {
   const config = readConfig(dataDir);
   const result = study({ home, dataDir, days, now, exists });
   const spans = deviceSpans({ home, dataDir, since: now - days * 86_400_000, until: now, events: result.events, exclude: config.exclude, platform });
-  const advice = advise(spans, config);
-  return { advice, result, html: page(advice, { days, patterns: result.patterns, sampleData }) };
+  const { advice, redesigns, kpi } = reportData(spans, config, days);
+  const html = page(advice, { days, patterns: result.patterns, sampleData, redesigns, kpi });
+  return { advice, redesigns, kpi, result, html };
 }

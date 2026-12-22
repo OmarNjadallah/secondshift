@@ -7,7 +7,7 @@ import { readHealth, watch } from './device/watch.js';
 import { deviceReport, readConfig } from './device/index.js';
 import { range, roughly, time } from './device/page.js';
 import { demoHistory, demoSpans } from './demo.js';
-import { writeSpan } from './device/activity.js';
+import { prune, writeSpan } from './device/activity.js';
 import { hookLine, hookScript } from './hook.js';
 import { cardSvg, habitText, reportText } from './report.js';
 import { installApp, installService, removeService } from './service.js';
@@ -113,9 +113,11 @@ export async function main(argv) {
       return 0;
     }
 
-    case 'watch':
-      await watch({ dataDir, exclude: readConfig(dataDir).exclude });
+    case 'watch': {
+      const { exclude, windowTitles } = readConfig(dataDir);
+      await watch({ dataDir, exclude, windowTitles });
       return 0;
+    }
 
     case 'demo': {
       const fake = fs.mkdtempSync(path.join(os.tmpdir(), 'secondshift-demo-'));
@@ -152,8 +154,8 @@ export async function main(argv) {
         ? `Tracking for ${days} days. The background job runs every 5 minutes (${how}).`
         : `Tracking for ${days} days, but this machine has no cron or launchd. Have your scheduler run this every 5 minutes:\n  ${process.execPath} ${entry} tick`);
       if (device) {
-        say('\nIt notes which app, window title and website is in front, and for how long. It never takes screenshots or reads what you type.');
-        say('macOS will ask whether "node" may control System Events and your browser. Allow both. Then turn on "node" here to see window titles:\n  System Settings > Privacy & Security > Accessibility');
+        say('\nIt notes which app and website is in front, and for how long. It never takes screenshots or reads what you type.');
+        say('macOS will ask whether "node" may control your browser. Allow it to see which website is open.');
       } else if (!opt['terminal-only']) say('\nApps and windows are tracked on macOS only for now. Here it uses your terminal and browser history.');
       if (['zsh', 'bash'].includes(shell)) {
         say(`\nFor better results, add this line to ~/.${shell}rc. It saves the time, folder and result of each command:\n  ${hookLine(shell, process.execPath, entry)}`);
@@ -169,6 +171,8 @@ export async function main(argv) {
       return 0;
 
     case 'tick': {
+      // Long enough to compare one 90-day target with the days before it.
+      prune(dataDir, 180, Date.now());
       const r = tick(new Store(dataDir), {
         home,
         onPeriodEnd: ({ days: length, now }) => { makeReport({ home, dataDir, days: length, now }); return reportFile(dataDir); },

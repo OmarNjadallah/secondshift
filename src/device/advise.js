@@ -84,7 +84,7 @@ export function kindOf({ app, host, title }) {
   return 'other';
 }
 
-const placeOf = (s) => s.host ?? s.app;
+export const placeOf = (s) => s.host ?? s.app;
 
 /** Pairs of places someone keeps hopping between, which often means copying by hand. */
 export function hops(spans) {

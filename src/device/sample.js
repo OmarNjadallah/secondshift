@@ -5,7 +5,7 @@ import { spawnSync } from 'node:child_process';
 
 const CHROMIUM = ['Google Chrome', 'Google Chrome Beta', 'Chromium', 'Brave Browser', 'Microsoft Edge', 'Vivaldi', 'Arc'];
 
-const SCRIPT = `
+const script = (windowTitles) => `
 ObjC.import('AppKit');
 ObjC.import('CoreGraphics');
 const out = { app: null, title: null, url: null, hidden: false, idle: 0, blocked: [] };
@@ -27,7 +27,7 @@ if (${JSON.stringify(CHROMIUM)}.includes(out.app)) {
     out.url = d.url();
   } catch (e) { out.blocked.push('browser'); }
 }
-if (out.app && !out.title) {
+if (${Boolean(windowTitles)} && out.app && !out.title) {
   try {
     out.title = Application('System Events').processes.whose({ frontmost: true })[0].windows[0].name();
   } catch (e) { if (/assistive|not allowed|-1719|-1743|-25211/i.test(String(e))) out.blocked.push('titles'); }
@@ -35,8 +35,12 @@ if (out.app && !out.title) {
 JSON.stringify(out);
 `;
 
-export function sample({ timeout = 8000 } = {}) {
-  const r = spawnSync('osascript', ['-l', 'JavaScript', '-e', SCRIPT], { encoding: 'utf8', timeout });
+/**
+ * windowTitles needs the Accessibility permission for node, which any other script run by the same
+ * node would then share. So it is off unless the person turns it on.
+ */
+export function sample({ timeout = 8000, windowTitles = false } = {}) {
+  const r = spawnSync('osascript', ['-l', 'JavaScript', '-e', script(windowTitles)], { encoding: 'utf8', timeout });
   if (r.error) return { error: r.error.code === 'ETIMEDOUT' ? 'timeout' : r.error.message };
   if (r.status !== 0) return { error: r.stderr.trim().split('\n').at(-1) };
   try { return JSON.parse(r.stdout); } catch { return { error: 'unreadable answer from osascript' }; }

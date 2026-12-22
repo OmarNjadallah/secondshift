@@ -27,13 +27,13 @@ secondshift start --days 7      # or --days 30
 secondshift report
 ```
 
-macOS asks whether `node` may control System Events and your browser. Allow both. To include window titles, turn on `node` in System Settings > Privacy & Security > Accessibility. `secondshift status` tells you if something is blocked.
+macOS asks whether `node` may control your browser. Allow it to see which website is open. `secondshift status` tells you if it is blocked.
 
 | It notes | It never records |
 | --- | --- |
 | The app in front, and for how long | Screenshots |
-| The window title | What you type |
-| The website, such as `github.com` | Full web addresses |
+| The website, such as `github.com` | What you type |
+| The title of the browser tab | Full web addresses |
 | When you step away, so breaks do not count | Titles or sites from private windows, password managers and banks it recognises |
 
 To leave out more, put this in `~/.secondshift/config.json` and run `start` again:
@@ -41,6 +41,19 @@ To leave out more, put this in `~/.secondshift/config.json` and run `start` agai
 ```json
 { "exclude": ["Messages", "example.com"] }
 ```
+
+Titles of other windows are off. The report does not need them, and macOS would only share them if you gave `node` the Accessibility permission, which every other script using the same `node` would then have too. If you accept that, add `"windowTitles": true` to the config and turn on `node` in System Settings > Privacy & Security > Accessibility.
+
+## Rethink the process
+
+For the work that takes most of your time, the report also shows:
+
+- **A scorecard:** your numbers today, a current benchmark with its source, and a 90-day target.
+- **A map of today:** the apps you used and how often you moved between them, drawn from what was tracked.
+- **A zero-based redesign:** for each step, would it exist if you started today? Then the new process, showing what AI does, what you decide and what disappears.
+- **A 90-day plan:** prove one process, then the next.
+
+The new designs start from blueprints for each kind of work, in [`src/device/blueprints.js`](src/device/blueprints.js). Their targets are goals to test, not results from a study, and the report says so.
 
 ## How the savings are worked out
 
@@ -88,7 +101,7 @@ Finding routines in the past is easy. So secondshift also tests itself: it learn
 
 ## What it will not do
 
-- **Send anything anywhere.** There is no network code, no account and no AI call. Your data stays in `~/.secondshift`, readable only by you.
+- **Send anything anywhere.** There is no network code, no account and no AI call. Your data stays in `~/.secondshift`, readable only by you. Tracked activity is deleted after 180 days.
 - **Run something you have not approved.** New automations are drafts, and drafts cannot run.
 - **Run something risky on its own.** Only read-only automations can be scheduled freely. Anything that changes files or servers needs `--allow-changes`. Anything it recognises as able to delete or publish is never scheduled, and asks you first when you run it.
 - **Use commands with secrets in them.** Commands that look like they hold a password or key are left out.

@@ -16,7 +16,7 @@ export function readHealth(dataDir) {
   try { return JSON.parse(fs.readFileSync(path.join(activityDir(dataDir), 'health.json'), 'utf8')); } catch { return null; }
 }
 
-export async function watch({ dataDir, exclude, look = sample, rounds = Infinity, every = EVERY }) {
+export async function watch({ dataDir, exclude, windowTitles = false, look = sample, rounds = Infinity, every = EVERY }) {
   const recorder = new Recorder((span) => writeSpan(dataDir, span), { exclude, every });
   let stopping = false;
   const stop = () => { stopping = true; recorder.flush(); process.exit(0); };
@@ -25,7 +25,7 @@ export async function watch({ dataDir, exclude, look = sample, rounds = Infinity
   const blocked = {};
   for (let n = 0; n < rounds && !stopping; n++) {
     // macOS shows its permission questions on the first look, and waits for the answer.
-    const seen = look({ timeout: n === 0 ? 120_000 : 8000 });
+    const seen = look({ timeout: n === 0 ? 120_000 : 8000, windowTitles });
     const now = Date.now();
     if (seen.error) recorder.flush();
     else {

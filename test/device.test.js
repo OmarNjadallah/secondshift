@@ -4,10 +4,13 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
-import { Recorder, clean, readSpans, writeSpan } from '../src/device/activity.js';
+import { Recorder, clean, prune, readSpans, writeSpan } from '../src/device/activity.js';
 import { advise, hops, kindOf } from '../src/device/advise.js';
 import { browserVisits, spansFromPoints } from '../src/device/browser.js';
-import { deviceReport, deviceSpans } from '../src/device/index.js';
+import { BENCHMARKS, BLUEPRINTS } from '../src/device/blueprints.js';
+import { flowMap } from '../src/device/draw.js';
+import { deviceReport, deviceSpans, reportData } from '../src/device/index.js';
+import { processes } from '../src/device/process.js';
 import { money, page, range, time } from '../src/device/page.js';
 import { readHealth, watch } from '../src/device/watch.js';
 import { demoSpans } from '../src/demo.js';
@@ -122,4 +125,59 @@ test('numbers read well', () => {
   assert.deepEqual([time(0.5), time(2), time(1.25)], ['30m', '2h', '1h 15m']);
   assert.deepEqual([money(-3.5), money(1234.4), money(-0.001)], ['\u2212$3.50', '$1,234', '$0.00']);
   assert.equal(range([1, 1], time), '1h');
+});
+
+const demoDay = (n) => [0, 1, 2].flatMap((d) => Array.from({ length: n }, (_, i) =>
+  span(d * 1440 + i * 10, 600, i % 2 ? 'Mail' : 'Numbers')));
+
+test('the map of today only shows moves that happened', () => {
+  const spans = demoDay(6).concat(span(3000 * 10, 7200, 'Pages'));
+  const list = processes(spans);
+  const records = list.find((p) => p.id === 'records');
+  assert.equal(records.hours, 1.5);
+  assert.deepEqual(records.map.links, [{ between: ['Mail', 'Numbers'], count: 15 }]);
+  assert.deepEqual(records.map.nodes.map((n) => [n.place, n.own]), [['Numbers', true], ['Mail', false]]);
+  assert.deepEqual(list.find((p) => p.id === 'documents').map.links, []);
+  assert.ok(Math.abs(records.saves[1] - 1.5 * 0.7) < 1e-9);
+});
+
+test('the scorecard replays the days without quick looks at messages', () => {
+  const spans = [span(0, 1200, 'Code'), span(20, 60, 'Slack'), span(21, 1200, 'Code')];
+  const { kpi } = reportData(spans, {}, 7);
+  assert.equal(Math.round(kpi.focus.now), 820);
+  assert.equal(kpi.focus.target, 2400);
+  assert.equal(kpi.switches.target, 0);
+  const old = reportData(spans.map((s) => ({ ...s, guessed: true })), {}, 7).kpi;
+  assert.equal(old.rhythmKnown, false, 'history cannot tell how long you focused');
+});
+
+test('report data for sharing holds no titles or times', () => {
+  const text = JSON.stringify(reportData([span(0, 7200, 'Mail', null, 'Secret plan')], {}, 7));
+  assert.doesNotMatch(text, /Secret plan|"ts"|"title"/);
+});
+
+test('every blueprint can be drawn, and every benchmark names its source', () => {
+  for (const [id, b] of Object.entries(BLUEPRINTS)) {
+    assert.ok(b.target[0] <= b.target[1] && b.steps.length && b.first && b.guard, id);
+    assert.ok(b.flow.some(([lane, s]) => lane === 'you' && s.startsWith('?')), `${id}: a person decides somewhere`);
+    assert.doesNotMatch(flowMap(b.flow, 'x'), /NaN|undefined/);
+  }
+  for (const b of Object.values(BENCHMARKS)) assert.match(b.url, /^https:/);
+});
+
+test('old activity is deleted, recent activity is kept', () => {
+  const dir = temp();
+  writeSpan(dir, span(0, 60, 'A'));
+  writeSpan(dir, span(10 * 1440, 60, 'A'));
+  assert.equal(prune(dir, 5, T + 10 * 86_400_000), 1);
+  assert.equal(readSpans(dir, 0, Infinity).length, 1);
+});
+
+test('window titles are only asked for when turned on', async () => {
+  const dir = temp();
+  const asked = [];
+  const look = (o) => { asked.push(o.windowTitles); return { app: 'A', idle: 0 }; };
+  await watch({ dataDir: dir, exclude: [], rounds: 1, look });
+  await watch({ dataDir: dir, exclude: [], rounds: 1, look, windowTitles: true });
+  assert.deepEqual(asked, [false, true]);
 });
