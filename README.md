@@ -1,133 +1,101 @@
 # secondshift
 
-**Find out what AI could take over in your business, from the work you really do.**
+**You keep doing the same work. secondshift finds it, and builds the automation.**
 
-You know AI could save you time. You just don't know where to start. secondshift runs quietly on your computer for a week, sees which apps and websites the hours go into, and gives you a clear report: what to hand to AI, what that would cost, what it is worth, and how to run that work differently.
+It reads the history already on your computer, finds the routines you repeat, and turns them into scripts and agent skills. No setup, no week of waiting, no prompts to write.
 
-Free. No account. Nothing leaves your computer.
+![secondshift finds four repeated routines in a made-up history and drafts a script for each](docs/demo.gif)
 
-### [Download for Mac](https://github.com/OmarNjadallah/secondshift/releases/latest/download/secondshift-mac.dmg) &nbsp; · &nbsp; [Download for Windows](https://github.com/OmarNjadallah/secondshift/releases/latest/download/secondshift-windows.exe)
+<sub>Made-up history. Run it to see yours.</sub>
 
-> **Not released yet.** The first version is being tested on Mac and Windows. The download links start working when it is out.
+## Start
 
-Your computer will show a warning the first time. [Here is why, and what to click](#the-first-time-you-open-it).
+**In Claude Code, Codex, Cursor and other agents**
+
+```sh
+npx skills add OmarNjadallah/secondshift -g
+```
+
+Then ask: **"What do I keep repeating?"** Your agent looks, picks the best three, and builds them with you.
+
+<details>
+<summary>As a Claude Code plugin</summary>
+
+```
+/plugin marketplace add OmarNjadallah/secondshift
+/plugin install secondshift@secondshift
+```
+
+</details>
+
+**In the terminal, without any AI**
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/OmarNjadallah/secondshift/main/install.sh | sh    # Mac, Linux
+irm https://raw.githubusercontent.com/OmarNjadallah/secondshift/main/install.ps1 | iex         # Windows PowerShell
+```
+
+```sh
+secondshift                          # what you repeat
+secondshift show lint-test-push      # read the script it wrote
+secondshift approve lint-test-push   # keep it
+```
+
+Both need Node 20 or newer. There are no other dependencies.
+
+## Why it works
+
+- **It starts from what you did,** not from what you think you do. Terminal history, and the commands Claude Code ran for you.
+- **It spots what changes.** `git commit -m "fix cart"` and `git commit -m "add tax"` become one step with an input.
+- **It tests itself.** It learns from the first 70% of your days, then counts how often each automation fits the days it had not seen.
+- **It takes over the regular ones.** Something you do at the same time most days can run by itself, once you approve it.
+
+## Where does the rest of your week go?
+
+Most work is not in a terminal. secondshift can also track which apps and websites you use for a week or a month, then write a report on what AI could take over.
+
+```sh
+secondshift start --days 7
+secondshift report --rate 40     # your hour is worth $40
+```
 
 ![Top of a sample report: AI could save 3h 45m to 12h 25m in 14 days](docs/report.png)
 
-<sub>The top of a sample report, for a made-up person.</sub>
-
-## How it works
-
-secondshift is a small app that sits beside your clock, in the menu bar on a Mac or the taskbar on Windows.
-
-1. **You agree first.** The app lists what it records and what it never records. Nothing is recorded until you say yes.
-2. **You work as usual,** for 7 or 30 days. Every few seconds the app notes which app or website is in front of you. You can pause it whenever you like.
-3. **It sorts your time by kind of work,** such as email, invoices, sales, hiring or spreadsheets.
-4. **You get a report.** Tracking then stops by itself. You don't have to wait for the end: a rough first report comes from the history you already have in Chrome, Edge, Brave or Arc.
-
-![The app on day 1 of 7, with today's time per app and website](docs/app.png)
-
-## What the report tells you
-
-- **Where your time went,** by kind of work, app and website.
-- **What AI could take over,** the hours it could save, what the AI would cost, and what is left over for you.
-- **How you compare,** with published figures from other workplaces, and a target for the next 90 days.
-- **How to do the work differently.** For your biggest kinds of work, it draws how you do it today, asks which steps would exist if you started from zero, and draws the new way.
-- **How to automate it,** step by step, with words you can give to an AI assistant.
+For your biggest kinds of work it draws how you do it today, asks which steps would exist if you started from zero, and shows how to automate it:
 
 ![Getting paid and paying bills: how it runs today, and redesigned with AI](docs/process.png)
 
-The money and time figures are estimates. Where a good study exists, the report uses it and links to it. The redesign targets are goals to test, not promises. [How the numbers are worked out](docs/how-it-works.md)
-
-secondshift tells you what to automate and how. It does not connect to your email or accounting, or change anything in them.
-
-## The first time you open it
-
-Apple and Microsoft warn about apps from makers they do not know yet. secondshift is new and is not registered with them, so you will see this once. Only continue if you downloaded it from this page.
-
-**On a Mac**
-
-1. Open the downloaded file and drag secondshift into Applications.
-2. Open secondshift. Your Mac says it could not check the app. Click **Done**, not Move to Trash.
-3. Open System Settings, then Privacy & Security. Scroll down and click **Open Anyway**.
-4. Confirm. From now on it opens normally.
-
-**On Windows**
-
-1. Open the downloaded file. If you see "Windows protected your PC", click **More info**, then **Run anyway**.
-2. If there is no such button, Smart App Control is on and may block the app. We do not suggest turning it off for this.
-
-On a work computer, ask whoever manages it first.
-
-<details>
-<summary>Comfortable with a terminal? Install with one line instead</summary>
-
-These scripts download the newest release, check it and open it, normally without the warning. Read them first if you like: [install.sh](install.sh), [install.ps1](install.ps1).
-
-Mac:
-
-```sh
-curl -fsSL https://raw.githubusercontent.com/OmarNjadallah/secondshift/main/install.sh | sh
-```
-
-Windows PowerShell:
-
-```powershell
-irm https://raw.githubusercontent.com/OmarNjadallah/secondshift/main/install.ps1 | iex
-```
-
-You can check that GitHub built a file from this code: `gh attestation verify <file> --repo OmarNjadallah/secondshift`.
-
-</details>
+The samples show a made-up small business owner. Savings are estimates: where a good study exists, the report uses it and links to it, and the redesign targets are goals to test, not promises. [How the numbers are worked out](docs/how-it-works.md)
 
 ## What it sees
 
 | It notes | It never records |
 | --- | --- |
-| The app in front, and for how long | Screenshots |
-| The website, such as `github.com` | What you type |
-| The kind of work, such as email or spreadsheets | Browser tab titles, or full web addresses |
-| How many files come in and go out, by type | File names |
-| When you step away, so breaks do not count | Sites in private windows, or banks and password managers it recognises |
-| For the report: the browser history on this computer, and commands typed in a terminal, if you use one | What is inside your files |
+| Commands from your shell and Claude Code history | Commands that look like they hold a password or key |
+| With tracking on: the app in front, and the website, such as `github.com` | Screenshots, or what you type |
+| With tracking on: how many files come in and go out, by type | File names, page titles or full web addresses |
+| For the report: your browser history | Sites in private windows, or banks and password managers it recognises |
 
-- **Nothing is sent anywhere.** Not to us, not to an AI company. The tracker has no network code.
-- **Deleted after 180 days,** or whenever you choose.
-- **Not encrypted by secondshift yet.** Other programs on your account could read the records. [More on security](SECURITY.md)
-- **For your own computer.** If you want your team to use it, ask them first. Each person sees only their own report.
+- **The program sends nothing anywhere.** It has no network code, no account and no AI call. If you use it through an agent, the agent reads what it prints, and so does the AI service behind that agent.
+- **Nothing runs until you approve it.** Drafts cannot run. Anything that changes files needs a second yes before it can be scheduled, and anything it recognises as able to delete or publish is never scheduled.
+- **You can erase it.** Records go after 180 days, or right away with `secondshift forget`. They are not encrypted yet. [More on security](SECURITY.md)
 
-To leave out an app or a site, add it under Settings in the app.
-
-## For developers
-
-There is also a terminal version for Mac and Linux. It needs Node 20 or newer, and has no other dependencies. Beyond the report, it finds command sequences you keep repeating and writes scripts for them. They run only after you approve them.
-
-```sh
-curl -fsSL https://raw.githubusercontent.com/OmarNjadallah/secondshift/main/install.sh | sh -s -- --cli
-secondshift demo report.html     # a report for a made-up person
-secondshift report --rate 40     # you, at $40 an hour
-secondshift --help               # everything else, such as start, stop and forget
-```
-
-To add an app or a kind of work it does not know yet, start with [CONTRIBUTING.md](CONTRIBUTING.md).
+The secret and risk checks are pattern matching, so read a script before you approve it.
 
 ## Coming next
 
-Not in this version yet, and in no fixed order:
+In no fixed order:
 
-- **For teams:** see how work moves between people. Each person approves what they share before anyone else sees it.
-- **Encrypted records,** so other programs on your computer can't read them.
-- **A Mac app that opens without the warning.**
-- **A Microsoft Store version,** which should install without the warning too.
+- **More histories:** Codex, Cursor and other agents.
+- **For teams:** a shared memory of how work gets done. Each person approves what they share before anyone else sees it.
+- **Encrypted records.**
 
-Want something else? [Tell us](https://github.com/OmarNjadallah/secondshift/issues/new/choose).
+Missing something? [Ask for it](https://github.com/OmarNjadallah/secondshift/issues/new/choose), or [add it](CONTRIBUTING.md). A new source is one small parser.
 
-## Limits
+## Good to know
 
-- This is a first version, and has run on few computers. Please [report what breaks](https://github.com/OmarNjadallah/secondshift/issues/new/choose).
-- It knows which app and site you were in, not what you were doing there. Read the report as a list of places to look.
-- Firefox does not share which website is open, so that time is not sorted.
+- This is a first version and has run on few computers. Please [report what breaks](https://github.com/OmarNjadallah/secondshift/issues/new/choose).
+- zsh and bash only save times if you turn that on. [Which history works, and how](docs/how-it-works.md#what-it-reads)
+- App and website tracking is for Mac and Windows. Linux uses terminal and browser history.
 
-If the report shows you something you did not expect, a star helps other business owners find it.
-
-MIT licensed.
+MIT licensed. If it finds something you were tired of typing, a star helps the next person find it.

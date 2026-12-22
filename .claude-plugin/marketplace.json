@@ -1,0 +1,11 @@
+{
+  "name": "secondshift",
+  "owner": { "name": "the secondshift contributors" },
+  "plugins": [
+    {
+      "name": "secondshift",
+      "source": "./",
+      "description": "Finds the work you keep repeating and builds the automation for it."
+    }
+  ]
+}

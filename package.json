@@ -1,36 +1,36 @@
 {
   "name": "secondshift",
   "version": "1.0.0",
-  "description": "Tracks how you work for a week or a month, finds what you repeat, and builds the automations in the background.",
+  "description": "Finds the work you keep repeating, from your real history, and builds the automations for it.",
   "type": "module",
-  "main": "app/main.js",
   "bin": {
     "secondshift": "bin/secondshift.js"
   },
   "files": [
     "bin",
-    "src"
+    "src",
+    "SKILL.md"
   ],
   "engines": {
     "node": ">=20"
   },
   "scripts": {
     "test": "node --test test/*.test.js",
-    "demo": "node bin/secondshift.js demo",
-    "app": "electron ."
+    "demo": "node bin/secondshift.js demo"
   },
   "keywords": [
     "automation",
+    "agent-skills",
+    "claude-code",
     "cli",
     "productivity",
     "shell-history",
-    "claude-code",
     "local-first"
   ],
   "license": "MIT",
-  "author": "the secondshift contributors",
-  "devDependencies": {
-    "electron": "^45.8.2",
-    "electron-builder": "^26.18.0"
+  "homepage": "https://github.com/OmarNjadallah/secondshift",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/OmarNjadallah/secondshift.git"
   }
 }

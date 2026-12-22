@@ -1,0 +1,10 @@
+{
+  "name": "secondshift",
+  "version": "1.0.0",
+  "description": "Finds the work you keep repeating, from your real history, and builds the scripts and skills to do it for you.",
+  "author": { "name": "the secondshift contributors" },
+  "homepage": "https://github.com/OmarNjadallah/secondshift",
+  "license": "MIT",
+  "keywords": ["automation", "productivity", "local-first"],
+  "skills": ["./"]
+}
