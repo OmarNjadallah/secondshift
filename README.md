@@ -1,34 +1,38 @@
+![secondshift: you keep doing the same work. It finds it in your own history and builds the automation.](docs/banner.png)
+
+[![CI](https://github.com/OmarNjadallah/secondshift/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/OmarNjadallah/secondshift/actions/workflows/ci.yml)
+
 # secondshift
 
-**You keep doing the same work. secondshift finds it, and builds the automation.**
-
-It reads the history already on your computer, finds the routines you repeat, and turns them into scripts and agent skills. No setup, no week of waiting, no prompts to write.
-
-![secondshift finds four repeated routines in a made-up history and drafts a script for each](docs/demo.gif)
-
-<sub>Made-up history. Run it to see yours.</sub>
-
-## Start
-
-**In Claude Code, Codex, Cursor and other agents**
+**Finds the work you keep repeating, and builds the scripts and agent skills to do it for you.**
 
 ```sh
 npx skills add OmarNjadallah/secondshift -g
 ```
 
-Then ask: **"What do I keep repeating?"** Your agent looks, picks the best three, and builds them with you.
+Then ask Claude Code, Codex or Cursor: **"What do I keep repeating?"**
+
+It reads the history you already have, so the first answer comes right away. Nothing it builds runs until you approve it.
+
+![secondshift finds four repeated routines in a made-up history and drafts a script for each](docs/demo.gif)
+
+<sub>Made-up history. Run it to see yours.</sub>
+
+## What you get
+
+| You keep doing this | secondshift builds this |
+| --- | --- |
+| The same commands in the same order | A script, with inputs for the parts that change |
+| The same check at the same time most days | A scheduled job, if it only reads |
+| The same goal, but with some thinking each time | A skill for your agent, written from your real commands |
+| Work outside the terminal | A report on what AI could take over, and how |
+
+**It checks itself.** It learns from the first 70% of your days, then counts how often each automation fits the days it had not seen. So you see whether a pattern is real before you keep it.
+
+## Other ways to install
 
 <details>
-<summary>As a Claude Code plugin</summary>
-
-```
-/plugin marketplace add OmarNjadallah/secondshift
-/plugin install secondshift@secondshift
-```
-
-</details>
-
-**In the terminal, without any AI**
+<summary>In the terminal, without any AI</summary>
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/OmarNjadallah/secondshift/main/install.sh | sh    # Mac, Linux
@@ -41,31 +45,39 @@ secondshift show lint-test-push      # read the script it wrote
 secondshift approve lint-test-push   # keep it
 ```
 
-Both need Node 20 or newer. There are no other dependencies.
+</details>
 
-## Why it works
+<details>
+<summary>As a Claude Code plugin</summary>
 
-- **It starts from what you did,** not from what you think you do. Terminal history, and the commands Claude Code and Codex ran for you.
-- **It spots what changes.** `git commit -m "fix cart"` and `git commit -m "add tax"` become one step with an input.
-- **It tests itself.** It learns from the first 70% of your days, then counts how often each automation fits the days it had not seen.
-- **It takes over the regular ones.** Something you do at the same time most days can run by itself, once you approve it.
+```
+/plugin marketplace add OmarNjadallah/secondshift
+/plugin install secondshift@secondshift
+```
+
+</details>
+
+All of them need Node 20 or newer. There are no other dependencies.
 
 ## Where does the rest of your week go?
 
-Most work is not in a terminal. secondshift can also track which apps and websites you use for a week or a month, then write a report on what AI could take over.
+Most work is not in a terminal. Let secondshift note which apps and websites you use for a week, and it writes a report: where the time went, what AI could take over, what that costs, and how to do the work differently.
 
 ```sh
 secondshift start --days 7
 secondshift report --rate 40     # your hour is worth $40
 ```
 
-![Top of a sample report: AI could save 3h 45m to 12h 25m in 14 days](docs/report.png)
+![Top of a sample report for a made-up business owner: AI could save 3h 45m to 12h 25m in 14 days](docs/report.png)
 
-For your biggest kinds of work it draws how you do it today, asks which steps would exist if you started from zero, and shows how to automate it:
+<details>
+<summary>See how it redesigns a process: getting paid and paying bills</summary>
 
 ![Getting paid and paying bills: how it runs today, and redesigned with AI](docs/process.png)
 
-The samples show a made-up small business owner. Savings are estimates: where a good study exists, the report uses it and links to it, and the redesign targets are goals to test, not promises. [How the numbers are worked out](docs/how-it-works.md)
+</details>
+
+The samples are made up. Savings are estimates: where a good study exists, the report uses it and links to it. [How the numbers are worked out](docs/how-it-works.md)
 
 ## Where does your team's work wait?
 
