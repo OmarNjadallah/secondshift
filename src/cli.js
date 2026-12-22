@@ -10,6 +10,7 @@ import { bash } from './build.js';
 import { demoFlow, demoHistory, demoSpans } from './demo.js';
 import { forget, prune, writeSpan } from './device/activity.js';
 import { flow, flowText, readFlow } from './flow.js';
+import { handoff } from './handoff.js';
 import { hookLine, hookScript } from './hook.js';
 import { cardSvg, habitText, reportText } from './report.js';
 import { installApp, installService, removeService } from './service.js';
@@ -27,6 +28,8 @@ const HELP = `secondshift tracks how you work, shows what AI could do for you, a
   secondshift flow [owner/repo]   how a pull request moves through your team, and where it waits
       --last 30                   how many merged pull requests to look at
       --demo                      a made-up team
+
+  secondshift handoff             pass work to a teammate's agent, with both of you approving it
 
   secondshift start --days 7      keep tracking and building in the background
       --terminal-only             do not track apps, windows and websites
@@ -69,6 +72,9 @@ function change(store, work) {
 }
 
 export async function main(argv) {
+  if (argv[0] === 'handoff') {
+    return handoff(argv.slice(1), { say, dataDir: path.resolve(process.env.SECONDSHIFT_HOME || path.join(os.homedir(), '.secondshift')) });
+  }
   // Everything after "run <name>" belongs to the automation, including its flags.
   const running = argv[0] === 'run';
   const { values: opt, positionals } = parseArgs({

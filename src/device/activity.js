@@ -91,7 +91,7 @@ function pruneCommands(dataDir, keepDays, now) {
 
 /** Delete everything recorded about the person, but keep their settings and automations. */
 export function forget(dataDir) {
-  for (const part of ['activity', 'commands.log', 'reports', 'runs']) {
+  for (const part of ['activity', 'commands.log', 'reports', 'runs', 'handoffs']) {
     fs.rmSync(path.join(dataDir, part), { recursive: true, force: true });
   }
 }
