@@ -1,54 +1,67 @@
 # secondshift
 
-**Your computer runs for a week. Then it tells you what AI could take off your hands.**
+**Find out what AI could take over in your business, from the work you really do.**
 
-secondshift watches which apps and websites you work in, then writes a report: where your time went, what AI could do instead, what it would cost, and how to rebuild the work around it. It is free, open source, and nothing leaves your computer.
+You know AI could save you time. You just don't know where to start. secondshift runs quietly on your computer for a week, sees which apps and websites the hours go into, and gives you a clear report: what to hand to AI, what that would cost, what it is worth, and how to run that work differently.
+
+Free. No account. Nothing leaves your computer.
+
+### [Download for Mac](https://github.com/OmarNjadallah/secondshift/releases/latest/download/secondshift-mac.dmg) &nbsp; · &nbsp; [Download for Windows](https://github.com/OmarNjadallah/secondshift/releases/latest/download/secondshift-windows.exe)
+
+Your computer will show a warning the first time. [Here is why, and what to click](#the-first-time-you-open-it).
 
 ![Top of a sample report: AI could save 2h 5m to 12h 35m in 14 days, at a cost of $61](docs/report.png)
 
 <sub>The top of a sample report, for a made-up person.</sub>
 
-## Install
+## What you get
 
-**Mac**
+1. **Today:** a rough first report, from the history you already have in Chrome, Edge, Brave or Arc.
+2. **After a week or a month:** the full report. It shows your time by kind of work, a scorecard against other companies, and a 90-day plan.
+3. **For your biggest kinds of work:** a drawing of how you do it today, which steps you would keep if you started from zero, and the new way of working.
+
+![A process drawn as it runs today, and redesigned with AI](docs/process.png)
+
+The money and time figures are estimates. Where a good study exists, the report uses it and links to it. The redesign targets are goals to test, not promises. [How it works](docs/how-it-works.md)
+
+## The first time you open it
+
+Apple and Microsoft warn about apps from makers they do not know yet. secondshift is new and is not registered with them, so you will see this once. Only continue if you downloaded it from this page.
+
+**On a Mac**
+
+1. Open the downloaded file and drag secondshift into Applications.
+2. Open secondshift. Your Mac says it could not check the app. Click **Done**, not Move to Trash.
+3. Open System Settings, then Privacy & Security. Scroll down and click **Open Anyway**.
+4. Confirm. From now on it opens normally.
+
+**On Windows**
+
+1. Open the downloaded file. If you see "Windows protected your PC", click **More info**, then **Run anyway**.
+2. If there is no such button, Smart App Control is on and may block the app. We do not suggest turning it off for this.
+
+On a work computer, ask whoever manages it first.
+
+<details>
+<summary>Comfortable with a terminal? Install with one line instead</summary>
+
+These scripts download the newest release, check it and open it, normally without the warning. Read them first if you like: [install.sh](install.sh), [install.ps1](install.ps1).
+
+Mac:
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/OmarNjadallah/secondshift/main/install.sh | sh
 ```
 
-**Windows** (in PowerShell)
+Windows PowerShell:
 
 ```powershell
 irm https://raw.githubusercontent.com/OmarNjadallah/secondshift/main/install.ps1 | iex
 ```
 
-**Linux** gets the [terminal version](#in-the-terminal), without app and window tracking. Use the Mac command. It needs Node 20 or newer.
-
-Run the same command again to update. Read the scripts first if you like: [install.sh](install.sh), [install.ps1](install.ps1).
-
-<details>
-<summary>I would rather download an installer</summary>
-
-Get it from the [latest release](https://github.com/OmarNjadallah/secondshift/releases/latest). The apps are not signed with a paid Apple or Windows certificate, so your computer will warn you about a browser download:
-
-- **Mac:** open the app once, then go to System Settings > Privacy & Security and click Open Anyway.
-- **Windows:** click More info, then Run anyway. If Smart App Control is on, Windows may block the app however you install it.
-
-Every release lists SHA-256 checksums, and you can check that GitHub built the file from this code: `gh attestation verify <file> --repo OmarNjadallah/secondshift`.
+You can check that GitHub built a file from this code: `gh attestation verify <file> --repo OmarNjadallah/secondshift`.
 
 </details>
-
-## What you get
-
-1. **Today:** a rough first report from the browser and terminal history you already have.
-2. **After a week or a month:** the full report, with your time by kind of work, a scorecard and a 90-day plan.
-3. **Along the way:** scripts for terminal routines you keep repeating. They only run after you approve them.
-
-For your biggest kinds of work it draws how you do it today, asks which steps would exist if you started from zero, and draws the new version:
-
-![A process drawn as it runs today, and redesigned with AI](docs/process.png)
-
-Savings come from published studies where a good one exists, with a link. The rest are marked as estimates, and the redesign targets are goals to test, not promises. [How it works](docs/how-it-works.md)
 
 ## What it sees
 
@@ -60,9 +73,10 @@ Savings come from published studies where a good one exists, with a link. The re
 | How many files come in and go out, by type | File names |
 | When you step away, so breaks do not count | Titles or sites from private windows, password managers and banks it recognises |
 
-- **No account, no AI call, nothing sent.** The tracker has no network code.
-- **Deleted after 180 days,** or right away with `secondshift forget`.
-- **Not encrypted by secondshift.** Other programs running as you could read the records. [More on security](SECURITY.md)
+- **Nothing is sent anywhere.** Not to us, not to an AI company. The tracker has no network code.
+- **Deleted after 180 days,** or whenever you choose.
+- **Not encrypted by secondshift yet.** Other programs on your account could read the records. [More on security](SECURITY.md)
+- **For your own computer.** If you want your team to use it, ask them first. Each person sees only their own report.
 
 To leave out an app or a site, put this in `.secondshift/config.json` in your home folder:
 
@@ -70,24 +84,18 @@ To leave out an app or a site, put this in `.secondshift/config.json` in your ho
 { "exclude": ["Messages", "example.com"] }
 ```
 
-## In the terminal
+## For developers
 
-The terminal version needs Node 20 or newer. On a Mac, install it by adding `--cli`:
+There is also a terminal version for Mac and Linux. It needs Node 20 or newer, and has no other dependencies. Beyond the report, it finds command sequences you keep repeating and writes scripts for them. They run only after you approve them.
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/OmarNjadallah/secondshift/main/install.sh | sh -s -- --cli
-```
-
-```sh
 secondshift demo report.html     # a report for a made-up person
 secondshift report --rate 40     # you, at $40 an hour
-secondshift start --days 7       # keep tracking
-secondshift list                 # routines it wrote scripts for
-secondshift stop                 # stop tracking
-secondshift forget               # delete what it recorded
+secondshift --help               # everything else
 ```
 
-It tests itself, too. It learns routines from the first 70% of your days, then counts how often they fit the days it had not seen.
+To add an app or a kind of work it does not know yet, start with [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Limits
 
@@ -95,10 +103,6 @@ It tests itself, too. It learns routines from the first 70% of your days, then c
 - It knows which app and site you were in, not what you were doing there. Read the report as a list of places to look.
 - Firefox does not share which website is open, so that time is not sorted.
 
-## Help build it
-
-The most useful thing to add is an app or a kind of work it does not know yet. Start with [CONTRIBUTING.md](CONTRIBUTING.md).
-
-If the report shows you something you did not expect, a star helps other people find it.
+If the report shows you something you did not expect, a star helps other business owners find it.
 
 MIT licensed.

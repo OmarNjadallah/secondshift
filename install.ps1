@@ -6,7 +6,7 @@
   [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
 
   $base = if ($env:SECONDSHIFT_FROM) { $env:SECONDSHIFT_FROM } else { 'https://github.com/OmarNjadallah/secondshift/releases/latest/download' }
-  $file = 'secondshift-windows-x64.exe'
+  $file = 'secondshift-windows.exe'
   $tmp = Join-Path ([IO.Path]::GetTempPath()) "secondshift-$([Guid]::NewGuid())"
   New-Item -ItemType Directory $tmp | Out-Null
   try {

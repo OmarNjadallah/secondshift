@@ -22,9 +22,7 @@ main() {
     [ "$(node -p 'process.versions.node.split(".")[0]')" -ge 20 ] || fail "This needs Node 20 or newer. You have $(node -v)."
     file=secondshift-cli.tgz
   else
-    # A terminal running under Rosetta says x86_64 on Apple silicon.
-    if [ "$(uname -m)" = arm64 ] || [ "$(sysctl -n hw.optional.arm64 2>/dev/null || echo 0)" = 1 ]; then arch=arm64; else arch=x64; fi
-    file="secondshift-mac-$arch.zip"
+    file=secondshift-mac.zip
   fi
 
   tmp="$(mktemp -d)"

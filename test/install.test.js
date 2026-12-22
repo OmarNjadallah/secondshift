@@ -10,16 +10,15 @@ const script = new URL('../install.sh', import.meta.url).pathname;
 const skip = process.platform === 'win32' ? 'install.ps1 is tested by the release build' : false;
 
 // Stands in for the Mac commands, so the steps can be checked on any system.
-function setup({ machine = 'arm64', sum } = {}) {
+function setup({ sum } = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'secondshift-install-'));
   const at = (...p) => path.join(dir, ...p);
   for (const d of ['bin', 'release', 'apps', 'home']) fs.mkdirSync(at(d));
-  const zip = `secondshift-mac-${machine === 'arm64' ? 'arm64' : 'x64'}.zip`;
+  const zip = 'secondshift-mac.zip';
   fs.writeFileSync(at('release', zip), 'app');
   fs.writeFileSync(at('release', 'SHA256SUMS.txt'), `${sum ?? createHash('sha256').update('app').digest('hex')}  ${zip}\n`);
   const fake = {
-    uname: `[ "$1" = -m ] && echo ${machine} || echo Darwin`,
-    sysctl: 'exit 1',
+    uname: 'echo Darwin',
     pkill: 'exit 1',
     ditto: 'mkdir -p "$4/secondshift.app" && cp "$3" "$4/secondshift.app/new"',
     open: `echo "$1" > "${at('opened')}"`,
@@ -29,17 +28,15 @@ function setup({ machine = 'arm64', sum } = {}) {
   return { at, run: () => spawnSync('sh', [script], { env, encoding: 'utf8' }) };
 }
 
-for (const machine of ['arm64', 'x86_64']) {
-  test(`install.sh replaces the old app and opens the new one on ${machine}`, { skip }, () => {
-    const { at, run } = setup({ machine });
-    fs.mkdirSync(at('apps', 'secondshift.app'));
-    fs.writeFileSync(at('apps', 'secondshift.app', 'old'), '');
-    const r = run();
-    assert.equal(r.status, 0, r.stderr);
-    assert.deepEqual(fs.readdirSync(at('apps', 'secondshift.app')), ['new']);
-    assert.equal(fs.readFileSync(at('opened'), 'utf8').trim(), at('apps', 'secondshift.app'));
-  });
-}
+test('install.sh replaces the old app and opens the new one', { skip }, () => {
+  const { at, run } = setup();
+  fs.mkdirSync(at('apps', 'secondshift.app'));
+  fs.writeFileSync(at('apps', 'secondshift.app', 'old'), '');
+  const r = run();
+  assert.equal(r.status, 0, r.stderr);
+  assert.deepEqual(fs.readdirSync(at('apps', 'secondshift.app')), ['new']);
+  assert.equal(fs.readFileSync(at('opened'), 'utf8').trim(), at('apps', 'secondshift.app'));
+});
 
 test('install.sh keeps the old app when the checksum is wrong', { skip }, () => {
   const { at, run } = setup({ sum: 'f'.repeat(64) });

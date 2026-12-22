@@ -89,8 +89,8 @@ jobs:
           SECONDSHIFT_NO_OPEN: 1
           SECONDSHIFT_FROM: http://127.0.0.1:8123
         run: |
-          $hash = (Get-FileHash dist/secondshift-windows-x64.exe -Algorithm SHA256).Hash.ToLower()
-          "$hash  secondshift-windows-x64.exe" | Set-Content dist/SHA256SUMS.txt
+          $hash = (Get-FileHash dist/secondshift-windows.exe -Algorithm SHA256).Hash.ToLower()
+          "$hash  secondshift-windows.exe" | Set-Content dist/SHA256SUMS.txt
           $web = Start-Process python -ArgumentList '-m http.server 8123 --bind 127.0.0.1 --directory dist' -PassThru
           Start-Sleep 3
           Get-Content install.ps1 -Raw | Invoke-Expression
