@@ -47,7 +47,8 @@ tr:last-child td{border-bottom:0}th{font-size:14px;color:var(--soft);font-weight
 td small{display:block;color:var(--soft);font-size:14px;max-width:42ch}
 .r{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 code{font:14px/1.6 ui-monospace,SFMono-Regular,Menlo,monospace;overflow-wrap:anywhere}
-ul{padding-left:20px;max-width:72ch}li{margin:6px 0}a{color:inherit}
+blockquote{margin:0 0 16px;padding:14px 18px;background:var(--surface);border:1px solid var(--line);border-radius:10px;max-width:72ch}
+ul,ol{padding-left:20px;max-width:72ch}li{margin:6px 0}a{color:inherit}
 .process{border-top:1px solid var(--line);margin-top:36px;padding-top:28px}
 h3{font-size:19px;margin:0 0 4px}h4{font-size:16px;margin:24px 0 6px}
 .draw{overflow-x:auto;padding:4px 0}
@@ -81,7 +82,7 @@ ${row('Unbroken work', 'Average time on one kind of work', k.rhythmKnown ? minut
 ${row('Switching', 'Changes of app or site in a working hour', k.rhythmKnown ? k.switches.now.toFixed(1) : live, none, k.rhythmKnown ? k.switches.target.toFixed(1) : '\u2013', k.rhythmKnown ? replay : '')}
 ${row('Meetings and messages', 'Per working day, without email', minutes(k.together.now), bench(BENCHMARKS.together), range(k.together.target.map((s) => s / 3600), time), 'From the redesigns below')}
 ${row('Time in AI tools', 'Share of working time', pct(k.aiShare.now), bench(BENCHMARKS.aiShare), k.aiShare.now >= 0.07 ? 'Hold' : '7% to 10%', k.aiShare.now >= 0.07 ? 'More is not always better' : 'The benchmark range')}
-${row('Time given back', 'Share of working time AI saves', '<small>Not measured yet. Compare your next report with this one</small>', bench(BENCHMARKS.saved), range(k.saved.target, pct), 'From careful use of AI now, up to a successful first redesign')}
+${row('Time given back', 'Share of working time AI saves', '<small>Not measured yet. Compare your next report with this one</small>', bench(BENCHMARKS.saved), range(k.saved.target, pct), 'Careful use of AI now, or one successful redesign')}
 </tbody></table></div>`;
 }
 
@@ -93,6 +94,8 @@ function redesign(p, i, a) {
 <h4>From a blank page</h4><p><strong>The outcome:</strong> ${esc(p.outcome)}</p>
 <div class="scroll"><table><thead><tr><th>If this were built today, would the step exist?</th><th>Answer</th><th>Why</th></tr></thead><tbody>${p.steps.map(([s, who, why]) => `<tr><td>${esc(s)}</td><td><strong>${WHO[who]}</strong></td><td>${esc(why)}</td></tr>`).join('')}</tbody></table></div>
 <h4>AI-native design</h4>${flowMap(p.flow, `f${i}`)}
+<h4>How to automate it</h4><ol>${p.automate.map((x) => `<li>${esc(x)}</li>`).join('')}</ol>
+<p class="soft">Words to give an AI assistant:</p><blockquote>${esc(p.prompt)}</blockquote>
 <div class="pair"><p><strong>Safety rule:</strong> ${esc(p.guard)}</p><p><strong>Start with:</strong> ${esc(p.first)}</p></div></section>`;
 }
 

@@ -68,6 +68,9 @@ test('work is sorted by site first, then app, and unknown stays unknown', () => 
   assert.equal(kind('Google Chrome', 'notgithub.com'), 'research');
   assert.equal(kind('Google Chrome', null), 'other');
   assert.equal(kind('Code', null), 'coding');
+  assert.equal(kind('Google Chrome', 'app.qbo.intuit.com'), 'money');
+  assert.equal(kind('Google Chrome', 'app.hubspot.com'), 'sales');
+  assert.equal(kind('Google Chrome', 'acme.zendesk.com'), 'support');
   assert.equal(kind('Claude', null), 'ai');
 });
 
@@ -159,7 +162,7 @@ test('report data for sharing holds no titles or times', () => {
 
 test('every blueprint can be drawn, and every benchmark names its source', () => {
   for (const [id, b] of Object.entries(BLUEPRINTS)) {
-    assert.ok(b.target[0] <= b.target[1] && b.steps.length && b.first && b.guard, id);
+    assert.ok(b.target[0] <= b.target[1] && b.steps.length && b.automate.length && b.prompt && b.first && b.guard, id);
     assert.ok(b.flow.some(([lane, s]) => lane === 'you' && s.startsWith('?')), `${id}: a person decides somewhere`);
     assert.doesNotMatch(flowMap(b.flow, 'x'), /NaN|undefined/);
   }

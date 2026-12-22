@@ -3,6 +3,7 @@
 //
 // target: share of today's time the new design aims to remove, [careful, stretch].
 // These are design targets to test in a pilot. They are not measured results.
+// automate: how to get there with everyday tools. prompt: words to start with.
 // flow: [lane, step]. Lanes: you, ai, tools. A step starting with "?" is a decision.
 
 export const BLUEPRINTS = {
@@ -20,6 +21,10 @@ export const BLUEPRINTS = {
     flow: [['tools', 'Message arrives'], ['ai', 'Sort it and find the background'], ['ai', 'Draft the reply'], ['you', '?Right answer?'], ['tools', 'Send, and log it'], ['ai', 'Learn from your edits']],
     guard: 'AI never sends. Anything about money, contracts or people always waits for you.',
     first: 'Let AI draft replies to your most common kind of request, twice a day in one batch.',
+    automate: ['Write down your ten most common questions and your best answer to each.',
+      'Turn on drafts in your email tool or AI assistant, and give it those answers.',
+      'Check drafts twice a day. Never turn on automatic sending in the first month.'],
+    prompt: 'Here are my ten most common customer or team questions and my best answers. For each new message I paste, tell me which one it matches, draft a reply in my tone, and say what you are unsure about. Do not invent prices, dates or promises.',
   },
   records: {
     name: 'Keep records up to date', kinds: ['admin', 'sheets'], target: [0.3, 0.7],
@@ -35,6 +40,10 @@ export const BLUEPRINTS = {
     flow: [['tools', 'New information arrives'], ['ai', 'Read it and fill the fields'], ['ai', 'Check totals and duplicates'], ['you', '?Odd case?'], ['tools', 'Save to the record'], ['tools', 'Summary updates itself']],
     guard: 'Every change is logged and can be undone. AI gets access to these records only.',
     first: 'Run AI beside you for two weeks on one record type, and compare its entries with yours.',
+    automate: ['Pick one kind of record, such as new orders.',
+      'List where it arrives, where it must end up, and which fields matter.',
+      'Connect the two with an automation tool such as Zapier, Make or n8n. Let AI read the messy part, and send anything unclear to you.'],
+    prompt: 'I will paste a message or document. Pull out these fields: [your fields]. Answer as one table row. Write MISSING for anything that is not there, and never guess.',
   },
   documents: {
     name: 'Research and write', kinds: ['writing', 'slides', 'research'], target: [0.25, 0.5],
@@ -50,6 +59,95 @@ export const BLUEPRINTS = {
     flow: [['you', 'Write a five-line brief'], ['ai', 'Read sources, keep links'], ['ai', 'Draft in your template'], ['ai', 'Check claims against sources'], ['you', '?Ready to share?'], ['tools', 'Publish']],
     guard: 'Every fact keeps its link. A claim without a source is marked before you see it.',
     first: 'Use a five-line brief for your next three documents, and time them.',
+    automate: ['Save your three best documents as examples.',
+      'Start each new one with five lines: who it is for, what they must decide, your view, the facts, the deadline.',
+      'Let AI draft it, then ask it to list every claim that has no source.'],
+    prompt: 'Using my brief and the example documents, write a first draft. Keep it under one page. After it, list every fact I should check, with its source. Brief: [five lines]',
+  },
+  money: {
+    name: 'Get paid and pay bills', kinds: ['money'], target: [0.25, 0.6],
+    outcome: 'Every invoice goes out the same day, and every late one is followed up without you.',
+    old: 'Invoices wait for a free evening, and nobody likes chasing late payers.',
+    steps: [
+      ['Create the invoice', 'ai', 'The order or signed quote already holds every detail'],
+      ['Type in bills and receipts', 'ai', 'AI reads them and fills the fields'],
+      ['Match payments to invoices', 'ai', 'Exact matches are a rule. Only the rest need you'],
+      ['Approve money going out', 'you', 'Paying is always your decision'],
+      ['Remember who is late', 'remove', 'Reminders are written as soon as the date passes'],
+    ],
+    flow: [['tools', 'Order done or bill arrives'], ['ai', 'Read it, fill the invoice'], ['ai', 'Match and flag problems'], ['you', '?Approve?'], ['tools', 'Send or pay'], ['ai', 'Draft late reminders']],
+    guard: 'AI never pays, and never changes bank details. Confirm any change of bank details by phone.',
+    first: 'Send every invoice within a day for one month, and let AI draft the late reminders.',
+    automate: ['Turn on the automatic reminders your accounting tool already has.', 'Send every bill and receipt to one email address, and connect it to your accounting tool.', 'Approve payments once a week, from one list.'],
+    prompt: 'Here is a list of unpaid invoices with customer, amount and due date. Sort them by risk, and draft a polite reminder for each one that is late: friendly under 14 days, firm after that. Do not offer discounts.',
+  },
+  sales: {
+    name: 'Win and keep customers', kinds: ['sales'], target: [0.2, 0.45],
+    outcome: 'Every lead hears back within an hour, and none is forgotten.',
+    old: 'Updating the customer list takes time away from talking to customers.',
+    steps: [
+      ['Type notes into the customer record', 'remove', 'The record fills itself from emails and calls'],
+      ['Research the customer', 'ai', 'A one-page brief is ready before the call'],
+      ['Talk to the customer', 'you', 'People buy from people'],
+      ['Write the quote', 'ai', 'From your price list, for you to approve'],
+      ['Follow up', 'ai', 'A draft is ready on the right day'],
+    ],
+    flow: [['tools', 'New lead arrives'], ['ai', 'Research, draft first reply'], ['you', 'Talk to the customer'], ['ai', 'Update record, draft quote'], ['you', '?Price right?'], ['tools', 'Send, plan follow-up']],
+    guard: 'AI never sends a price or a promise you have not approved.',
+    first: 'For two weeks, let AI draft the first reply to every new lead, and time how fast you answer.',
+    automate: ['Send all leads, from your website, email and ads, to one list.', 'Set a rule that each new lead creates a task and a drafted reply.', 'Every Friday, have AI list the deals with no next step.'],
+    prompt: 'Here are my notes from a customer call and my price list. Write a short follow-up email, a quote using only listed prices, and the next step with a date. Mark anything I did not cover on the call.',
+  },
+  support: {
+    name: 'Help customers', kinds: ['support'], target: [0.2, 0.5],
+    outcome: 'Simple questions are answered in minutes, and hard ones reach the right person.',
+    old: 'The same questions are answered by hand, again and again.',
+    steps: [
+      ['Sort by urgency', 'ai', 'Angry, broken and paying customers come first'],
+      ['Find the answer', 'ai', 'It is in your past replies and guides'],
+      ['Write the reply', 'ai', 'Drafted for you, in your tone'],
+      ['Handle refunds and complaints', 'you', 'These need judgement and care'],
+      ['Report common problems', 'remove', 'The list keeps itself'],
+    ],
+    flow: [['tools', 'Question arrives'], ['ai', 'Sort by urgency'], ['ai', 'Draft from past answers'], ['you', '?Right and kind?'], ['tools', 'Send reply'], ['ai', 'List what to fix']],
+    guard: 'Refunds, complaints and personal data always go to a person. Customers are told when they talk to AI.',
+    first: 'Let AI draft replies to your three most common questions, and count how many you send unchanged.',
+    automate: ['Export your last 100 answers and turn them into a short help guide.', 'Connect that guide to the AI drafts in your support tool.', 'Each month, fix the problem behind the most common question.'],
+    prompt: 'Here are 100 past support questions and answers. Group them by topic with a count, write one clear answer for each topic, and tell me which problems I should fix so nobody has to ask.',
+  },
+  hiring: {
+    name: 'Hire people', kinds: ['hiring'], target: [0.15, 0.35],
+    outcome: 'Good candidates always hear back within two days.',
+    old: 'Planning and updates take longer than getting to know people.',
+    steps: [
+      ['Write the job post', 'ai', 'From five lines about the work'],
+      ['Decide who to meet', 'you', 'A person reads every application'],
+      ['Plan interviews', 'remove', 'Candidates pick a time themselves'],
+      ['Interview', 'you', 'With the same questions for everyone'],
+      ['Send updates', 'ai', 'Nobody is left waiting'],
+    ],
+    flow: [['you', 'Describe the work'], ['ai', 'Draft post and questions'], ['tools', 'Applications arrive'], ['you', '?Who to meet?'], ['tools', 'Candidate picks a time'], ['ai', 'Draft updates to all']],
+    guard: 'AI never scores or rejects people. Many countries have strict rules on this, so check yours.',
+    first: 'Use AI for the job post, the interview questions and the updates in your next hire.',
+    automate: ['Give candidates a booking link instead of writing back and forth.', 'Save one set of interview questions for each role.', 'Set a reminder for any candidate who has waited two days.'],
+    prompt: 'Write a job post from these five lines, in plain words, with only the requirements that truly matter. Then write eight interview questions that test the real work, and what a good answer includes. Lines: [paste]',
+  },
+  marketing: {
+    name: 'Bring in new customers', kinds: ['marketing'], target: [0.2, 0.5],
+    outcome: 'One good idea a week reaches everyone it should, and you know what worked.',
+    old: 'Time goes into remaking the same message for every channel.',
+    steps: [
+      ['Choose the message', 'you', 'You know your customers'],
+      ['Make a version for each channel', 'ai', 'Same idea, different length'],
+      ['Schedule the posts', 'remove', 'Approved posts go out by themselves'],
+      ['Collect the numbers', 'ai', 'One short summary a week'],
+      ['Decide where to spend', 'you', 'It is your money'],
+    ],
+    flow: [['you', 'Pick one idea'], ['ai', 'Write a version per channel'], ['you', '?On brand and true?'], ['tools', 'Schedule and publish'], ['ai', 'Summarise results'], ['you', 'Choose where to spend']],
+    guard: 'You approve every post and every change to the budget. No invented reviews or claims.',
+    first: 'Turn one customer story into five posts this week, and compare the time with last week.',
+    automate: ['Keep one page with your tone, your facts and words you never use.', 'Make a week of posts in one sitting, and schedule them.', 'Have a weekly summary of visits, leads and cost sent to you.'],
+    prompt: 'Here is one customer story and my tone page. Write a short email, three social posts and two ad versions. Use only facts from the story, and tell me which claim needs proof.',
   },
   software: {
     name: 'Build and ship software', kinds: ['coding'], target: [0.25, 0.4],
@@ -65,6 +163,10 @@ export const BLUEPRINTS = {
     flow: [['you', 'Describe change and test'], ['ai', 'Write code and tests'], ['tools', 'Run checks'], ['ai', 'Fix what failed'], ['you', '?Good to ship?'], ['tools', 'Release, watch for errors']],
     guard: 'AI works on a branch, never on the live system. You approve every release.',
     first: 'Give AI one small bug a day, and track how many you ship without rewriting.',
+    automate: ['Write each task as: what should change, and how we will know it works.',
+      'Let a coding agent such as Claude Code do it on its own branch.',
+      'Have your checks run on every change, and review before you release.'],
+    prompt: 'Task: [what should change]. It works when: [test]. Make the smallest change that does this, add a test, run all checks, and tell me what you were unsure about.',
   },
   meetings: {
     name: 'Decide together', kinds: ['meetings'], target: [0, 0.25],
@@ -80,6 +182,10 @@ export const BLUEPRINTS = {
     flow: [['ai', 'Write status from the work'], ['you', '?Is there a decision to make?'], ['ai', 'Prepare a one-page brief'], ['you', 'Meet and decide'], ['ai', 'Notes and actions'], ['tools', 'Reminders']],
     guard: 'Everyone agrees before anything is recorded.',
     first: 'Replace one weekly status meeting with a written update.',
+    automate: ['List your repeating meetings, and mark the ones that only share news.',
+      'Replace those with a written update that AI drafts from your tasks and messages.',
+      'For the rest, ask everyone before using a notes tool, and send the actions the same day.'],
+    prompt: 'From these notes, list the decisions, the actions with one owner and a date each, and the open questions. Do not add anything that was not said. Notes: [paste]',
   },
 };
 

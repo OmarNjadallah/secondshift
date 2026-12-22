@@ -142,6 +142,7 @@ export async function main(argv) {
         say(reportText(r, { color }));
         if (name?.endsWith('.html')) {
           const data = path.join(fake, 'data');
+          fs.rmSync(path.join(fake, '.zsh_history'));
           for (const s of demoSpans()) writeSpan(data, s);
           fs.writeFileSync(path.join(data, 'config.json'), '{"rate":40}');
           fs.writeFileSync(name, deviceReport({ home: fake, dataDir: data, days: 14, exists: () => true, sampleData: true }).html);

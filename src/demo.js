@@ -30,7 +30,7 @@ export function demoHistory(now = Date.now()) {
   return lines.map(([ts, c]) => `: ${ts}:0;${c}`).join('\n').concat('\n');
 }
 
-/** The same made-up person's whole day, as the watcher would have written it. */
+/** A made-up owner of a small company, as the watcher would have written their days. */
 export function demoSpans(now = Date.now()) {
   const spans = [];
   const put = (day, hour, minute, blocks) => {
@@ -41,19 +41,23 @@ export function demoSpans(now = Date.now()) {
     }
   };
   const web = (minutes, host, title) => [minutes, 'Google Chrome', host, title];
+  const mail = (minutes) => web(minutes, 'mail.google.com');
+  const orders = (minutes) => web(minutes, 'docs.google.com', 'Orders - Google Sheets');
   let n = 0;
   for (let back = 14; back >= 1; back--) {
     const day = new Date(now);
     day.setDate(day.getDate() - back);
     if (day.getDay() % 6 === 0) continue;
     const extra = (n * 7) % 9;
-    put(day, 9, 0, [web(24 + extra, 'mail.google.com'), [8, 'Slack'], web(6, 'linear.app')]);
-    put(day, 9, 45, [[14, 'Visual Studio Code'], [2, 'Slack'], [11 + extra, 'Visual Studio Code'], web(3, 'mail.google.com'), [16, 'Visual Studio Code'], web(12, 'stackoverflow.com'), [2, 'Slack'], [25, 'iTerm2'], web(2, 'claude.ai')]);
-    put(day, 11, 30, [[30, 'zoom.us']]);
+    put(day, 8, 40, [mail(26 + extra), [9, 'WhatsApp'], web(7, 'calendar.google.com')]);
     // Copying orders from email to a sheet, a few minutes at a time.
-    put(day, 12, 5, Array.from({ length: 7 }, (_, i) => (i % 2 ? web(2, 'docs.google.com', 'Orders - Google Sheets') : web(2, 'mail.google.com'))));
-    put(day, 13, 30, [web(28 + extra, 'docs.google.com', 'Proposal - Google Docs'), web(22, 'competitor.example'), web(14, 'docs.google.com', 'Budget - Google Sheets')]);
-    put(day, 15, 0, [[22, 'Visual Studio Code'], web(2, 'mail.google.com'), [26, 'Visual Studio Code'], [12, 'Slack'], web(10 + extra, 'youtube.com'), web(18, 'app.hubspot.com')]);
+    put(day, 9, 30, Array.from({ length: 9 }, (_, i) => (i % 2 ? orders(3) : mail(2))));
+    put(day, 10, 5, [web(16 + extra, 'app.hubspot.com'), mail(4), web(12, 'app.hubspot.com'), [3, 'WhatsApp'], web(10, 'app.hubspot.com')]);
+    put(day, 11, 15, [[35, 'zoom.us']]);
+    put(day, 12, 0, [web(18, 'qbo.intuit.com'), mail(3), web(14 + extra, 'qbo.intuit.com'), orders(4), web(9, 'qbo.intuit.com')]);
+    put(day, 14, 0, [web(24, 'docs.google.com', 'Proposal - Google Docs'), web(15, 'supplier.example'), web(12 + extra, 'docs.google.com', 'Proposal - Google Docs')]);
+    put(day, 15, 15, [mail(18), [6, 'WhatsApp'], web(5, 'chatgpt.com'), web(14, 'business.facebook.com'), web(10 + extra, 'youtube.com')]);
+    if (n % 3 === 0) put(day, 16, 30, [web(28, 'workable.com'), mail(6)]);
     n++;
   }
   return spans;
