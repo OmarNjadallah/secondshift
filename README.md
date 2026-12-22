@@ -67,6 +67,19 @@ For your biggest kinds of work it draws how you do it today, asks which steps wo
 
 The samples show a made-up small business owner. Savings are estimates: where a good study exists, the report uses it and links to it, and the redesign targets are goals to test, not promises. [How the numbers are worked out](docs/how-it-works.md)
 
+## Where does your team's work wait?
+
+Run this inside a repository:
+
+```sh
+secondshift flow          # your team's last 30 merged pull requests
+secondshift flow --demo   # a made-up team
+```
+
+It follows each change from first commit to release, shows which step takes longest, and suggests what to try first. In the made-up team, 93% of the time from first commit to merge was waiting.
+
+It needs the [GitHub command line](https://cli.github.com), uses only what your team can already see on GitHub, saves nothing, and never times a person. It is new, and has only been tested on made-up pull requests so far.
+
 ## What it sees
 
 | It notes | It never records |
@@ -76,7 +89,7 @@ The samples show a made-up small business owner. Savings are estimates: where a 
 | With tracking on: how many files come in and go out, by type | File names, page titles or full web addresses |
 | For the report: your browser history | Sites in private windows, or banks and password managers it recognises |
 
-- **The program sends nothing anywhere.** It has no network code, no account and no AI call. If you use it through an agent, the agent reads what it prints, and so does the AI service behind that agent.
+- **Your history is not sent anywhere.** The program has no network code, no account and no AI call. Only `flow` goes online: it reads the repository through your own `gh`. If you use it through an agent, the agent reads what it prints, and so does the AI service behind that agent.
 - **Nothing runs until you approve it.** Drafts cannot run. Anything that changes files needs a second yes before it can be scheduled, and anything it recognises as able to delete or publish is never scheduled.
 - **You can erase it.** Records go after 180 days, or right away with `secondshift forget`. They are not encrypted yet. [More on security](SECURITY.md)
 
@@ -87,7 +100,7 @@ The secret and risk checks are pattern matching, so read a script before you app
 In no fixed order:
 
 - **More histories:** Cursor and other agents.
-- **For teams:** a shared memory of how work gets done. Each person approves what they share before anyone else sees it.
+- **For teams:** a shared memory of how work gets done. Each person approves what they share before anyone else sees it. It would also follow work outside GitHub, such as an invoice, from person to person.
 - **Encrypted records.**
 
 Missing something? [Ask for it](https://github.com/OmarNjadallah/secondshift/issues/new/choose), or [add it](CONTRIBUTING.md). A new source is one small parser.

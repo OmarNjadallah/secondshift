@@ -62,3 +62,27 @@ export function demoSpans(now = Date.now()) {
   }
   return spans;
 }
+
+/** A made-up team's pull requests, in the shape GitHub answers with, so the demo uses the same code as you do. */
+export function demoFlow(now = Date.now()) {
+  const TEAM = ['ana', 'ben', 'chidi', 'dina'];
+  const iso = (t) => new Date(t).toISOString();
+  const hour = 3_600_000;
+  const items = Array.from({ length: 24 }, (_, n) => {
+    const login = TEAM[n % 4];
+    const reviewer = login === 'ana' || n % 5 === 0 ? TEAM[(n + 1) % 4] : 'ana';
+    const start = now - (60 - n * 2) * 24 * hour;
+    const opened = start + (5 + (n * 7) % 11) * hour;
+    const first = opened + (14 + (n * 5) % 23) * hour;
+    const back = n % 5 < 2;
+    const approved = first + (back ? 9 + n % 6 : 0) * hour;
+    const merged = approved + (2 + (n * 3) % 9) * hour;
+    const review = (ts, state) => ({ event: 'reviewed', user: { login: reviewer }, submitted_at: iso(ts), state });
+    return {
+      pull: { number: n + 1, user: { login }, created_at: iso(opened), merged_at: iso(merged) },
+      events: [{ event: 'committed', author: { date: iso(start) } }, ...(back ? [review(first, 'changes_requested')] : []), review(approved, 'approved')],
+    };
+  });
+  const releases = [46, 32, 18, 4].map((days) => ({ published_at: iso(now - days * 24 * hour) }));
+  return { name: 'a made-up team', items, releases, bots: 6 };
+}

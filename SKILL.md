@@ -1,6 +1,6 @@
 ---
 name: secondshift
-description: Finds the work the user keeps repeating, from their real terminal, coding agent and browser history, and turns it into scripts, skills and scheduled jobs. Use when the user asks what they should automate, what they repeat, where their time goes, or what AI could take over from them.
+description: Finds the work the user keeps repeating, from their real terminal, coding agent and browser history, and turns it into scripts, skills and scheduled jobs. Use when the user asks what they should automate, what they repeat, where their time goes, what AI could take over from them, or where their team's pull requests get stuck.
 ---
 
 # secondshift
@@ -11,7 +11,7 @@ Find what the user really repeats, then build the automation for it. Work from t
 
 ## 1. Ask before you look
 
-The program itself sends nothing anywhere. But whatever it prints reaches you, and so the AI service the user runs you on. Before the first run, say this in one or two sentences, name what is read (shell history, past agent commands, browser history for the report) and wait for a yes. If the user already asked you to read their history, that is the yes.
+The program itself does not send the user's history anywhere. Only `CLI flow` goes online, to read a repository through the user's own `gh`. But whatever it prints reaches you, and so the AI service the user runs you on. Before the first run, say this in one or two sentences, name what is read (shell history, past agent commands, browser history for the report) and wait for a yes. If the user already asked you to read their history, that is the yes.
 
 Commands that look like they hold a password or key are left out. The check is not perfect. If you see a secret anyway, do not repeat it, and tell the user which routine it is in.
 
@@ -26,6 +26,8 @@ CLI show <name>          # one script
 If there is little history, say so. Offer `CLI start --days 7`, which keeps tracking in the background, and `CLI demo`, which shows made-up data. Only run `start` when the user agrees: on a Mac or Windows PC it also records which app and website is in front.
 
 For time spent across apps and websites, use `CLI report --days 30 --no-open`. It prints the headline and the path of a full HTML report.
+
+For a team's pull requests, run `CLI flow` inside the repository. It shows where changes wait between first commit and release. Do not use it to compare or judge people.
 
 ## 3. Choose
 
