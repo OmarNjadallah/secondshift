@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630" font-family="ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">
+<rect width="1200" height="630" fill="#14213a"/>
+<text x="80" y="110" font-size="30" fill="#b9c4da" font-weight="400">My last 14 days in the terminal</text>
+<text x="80" y="220" font-size="92" fill="#ffffff" font-weight="700">151 commands</text>
+<text x="80" y="275" font-size="34" fill="#ffffff" font-weight="400">a script could have run for me</text>
+<text x="80" y="322" font-size="26" fill="#b9c4da" font-weight="400">4 automations found in 240 commands</text>
+<rect x="80.0" y="380" width="90.0" height="150" fill="#f2b84b"/><rect x="184.0" y="434" width="90.0" height="96" fill="#f2b84b"/><rect x="288.0" y="380" width="90.0" height="150" fill="#f2b84b"/><rect x="392.0" y="407" width="90.0" height="123" fill="#f2b84b"/><rect x="496.0" y="407" width="90.0" height="123" fill="#f2b84b"/><rect x="600.0" y="407" width="90.0" height="123" fill="#f2b84b"/><rect x="704.0" y="380" width="90.0" height="150" fill="#f2b84b"/><rect x="808.0" y="434" width="90.0" height="96" fill="#f2b84b"/><rect x="912.0" y="380" width="90.0" height="150" fill="#f2b84b"/><rect x="1016.0" y="407" width="90.0" height="123" fill="#f2b84b"/>
+<rect x="80" y="530" width="1040" height="2" fill="#47587c"/>
+<text x="80" y="585" font-size="26" fill="#b9c4da" font-weight="400">secondshift</text>
+</svg>
