@@ -15,9 +15,9 @@ Only the newest release gets fixes.
 
 ## What protects you today
 
-- The tracker has no network code.
+- The tracker has no network code, and the app blocks its own browser engine from reaching the network.
 - Files in `~/.secondshift` are readable only by your user account.
-- Records are deleted after 180 days, or right away with `secondshift forget`.
+- Records are deleted after 180 days, or right away with "Delete recordings" in the app or `secondshift forget`.
 
 ## What does not
 

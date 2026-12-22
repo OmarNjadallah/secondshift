@@ -24,6 +24,12 @@ Your computer will show a warning the first time. [Here is why, and what to clic
 
 The money and time figures are estimates. Where a good study exists, the report uses it and links to it. The redesign targets are goals to test, not promises. [How it works](docs/how-it-works.md)
 
+## The app
+
+![The app on day 1 of 7, with today's time per app and website](docs/app.png)
+
+It asks for your agreement before it records anything. Then it sits quietly beside your clock. You can pause it, leave out apps and sites, open an early report, or delete everything at any time.
+
 ## The first time you open it
 
 Apple and Microsoft warn about apps from makers they do not know yet. secondshift is new and is not registered with them, so you will see this once. Only continue if you downloaded it from this page.
@@ -71,18 +77,15 @@ You can check that GitHub built a file from this code: `gh attestation verify <f
 | The website, such as `github.com` | What you type |
 | The kind of work, such as email or spreadsheets | Browser tab titles, or full web addresses |
 | How many files come in and go out, by type | File names |
-| When you step away, so breaks do not count | Titles or sites from private windows, password managers and banks it recognises |
+| When you step away, so breaks do not count | Sites in private windows, or banks and password managers it recognises |
+| For the report: the browser history on this computer, and commands typed in a terminal, if you use one | What is inside your files |
 
 - **Nothing is sent anywhere.** Not to us, not to an AI company. The tracker has no network code.
 - **Deleted after 180 days,** or whenever you choose.
 - **Not encrypted by secondshift yet.** Other programs on your account could read the records. [More on security](SECURITY.md)
 - **For your own computer.** If you want your team to use it, ask them first. Each person sees only their own report.
 
-To leave out an app or a site, put this in `.secondshift/config.json` in your home folder:
-
-```json
-{ "exclude": ["Messages", "example.com"] }
-```
+To leave out an app or a site, add it under Settings in the app.
 
 ## For developers
 
@@ -92,7 +95,7 @@ There is also a terminal version for Mac and Linux. It needs Node 20 or newer, a
 curl -fsSL https://raw.githubusercontent.com/OmarNjadallah/secondshift/main/install.sh | sh -s -- --cli
 secondshift demo report.html     # a report for a made-up person
 secondshift report --rate 40     # you, at $40 an hour
-secondshift --help               # everything else
+secondshift --help               # everything else, such as start, stop and forget
 ```
 
 To add an app or a kind of work it does not know yet, start with [CONTRIBUTING.md](CONTRIBUTING.md).

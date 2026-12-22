@@ -1,6 +1,6 @@
 {
   "name": "secondshift",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "description": "Tracks how you work for a week or a month, finds what you repeat, and builds the automations in the background.",
   "type": "module",
   "main": "app/main.js",

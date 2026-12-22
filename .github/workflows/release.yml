@@ -76,10 +76,7 @@ jobs:
           app="$RUNNER_TEMP/secondshift.app"
           codesign --verify --deep --strict --verbose=2 "$app"
           if xattr -r "$app" | grep com.apple.quarantine; then echo "::error::macOS would block this app"; exit 1; fi
-          "$app/Contents/MacOS/secondshift" & pid=$!
-          sleep 20
-          kill -0 "$pid" || { echo "::error::The app closed by itself"; exit 1; }
-          kill "$pid"
+          cd .. && node test/smoke-app.js "$app/Contents/MacOS/secondshift"
 
       - name: Install and open the Windows app, as the README says
         if: matrix.name == 'windows'
@@ -95,10 +92,8 @@ jobs:
           Start-Sleep 3
           Get-Content install.ps1 -Raw | Invoke-Expression
           Stop-Process -Id $web.Id
-          $app = Start-Process "$env:LOCALAPPDATA/Programs/secondshift/secondshift.exe" -PassThru
-          Start-Sleep 20
-          if ($app.HasExited) { throw "The app closed by itself with code $($app.ExitCode)" }
-          Stop-Process -Id $app.Id
+          node test/smoke-app.js "$env:LOCALAPPDATA/Programs/secondshift/secondshift.exe"
+          if ($LASTEXITCODE -ne 0) { throw 'The installed app did not pass its test' }
 
       - uses: actions/upload-artifact@v7
         with:
