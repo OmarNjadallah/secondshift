@@ -8,6 +8,8 @@ import { browserVisits, spansFromPoints } from './browser.js';
 import { filesInOut } from './files.js';
 import { page } from './page.js';
 import { kpis, processes } from './process.js';
+import { handwork } from './steps.js';
+import { readTrace } from '../trace.js';
 
 export function readConfig(dataDir) {
   const file = path.join(dataDir, 'config.json');
@@ -16,7 +18,7 @@ export function readConfig(dataDir) {
     if (e.code !== 'ENOENT') throw new Error(`cannot read ${file}: ${e.message}`);
     c = {};
   }
-  return { rate: c.rate ?? null, exclude: c.exclude ?? [], kinds: c.kinds ?? {}, windowTitles: c.windowTitles === true };
+  return { rate: c.rate ?? null, exclude: c.exclude ?? [], kinds: c.kinds ?? {}, windowTitles: c.windowTitles === true, steps: c.steps === true, connected: c.connected ?? [] };
 }
 
 /** Watched time where there is any. Before that, a guess from browser and terminal history. */
@@ -45,6 +47,6 @@ export function deviceReport({ home, dataDir, days, now = Date.now(), exists, pl
   const spans = deviceSpans({ home, dataDir, since: now - days * 86_400_000, until: now, events: result.events, exclude: config.exclude, platform });
   const { advice, redesigns, kpi } = reportData(spans, config, days);
   const files = sampleData ? null : filesInOut({ home, since: now - days * 86_400_000, until: now, platform });
-  const html = page(advice, { files, days, patterns: result.patterns, sampleData, redesigns, kpi });
+  const html = page(advice, { hand: handwork(spans), traced: readTrace(dataDir), files, days, patterns: result.patterns, sampleData, redesigns, kpi });
   return { advice, redesigns, kpi, result, html };
 }

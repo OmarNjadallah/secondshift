@@ -7,10 +7,12 @@ import { readHealth, watch } from './device/watch.js';
 import { deviceReport, readConfig } from './device/index.js';
 import { range, roughly, time } from './device/page.js';
 import { bash } from './build.js';
-import { demoFlow, demoHistory, demoSpans } from './demo.js';
-import { forget, prune, writeSpan } from './device/activity.js';
+import { demoFlow, demoHistory, demoItems, demoSpans } from './demo.js';
+import { forget, prune, readSpans, writeSpan } from './device/activity.js';
 import { flow, flowText, readFlow } from './flow.js';
 import { handoff } from './handoff.js';
+import { chainText, handwork, stepName } from './device/steps.js';
+import { appName, dropTrace, readItems, readTrace, saveTrace, trace, traceText } from './trace.js';
 import { hookLine, hookScript } from './hook.js';
 import { cardSvg, habitText, reportText } from './report.js';
 import { installApp, installService, removeService } from './service.js';
@@ -29,9 +31,17 @@ const HELP = `secondshift tracks how you work, shows what AI could do for you, a
       --last 30                   how many merged pull requests to look at
       --demo                      a made-up team
 
+  secondshift handwork            steps you repeat by hand, in any app or website
+      --demo                      a made-up person
+  secondshift connect <app>       let your AI agent bring items from an app, such as slack or linear
+  secondshift disconnect <app>    take that back
+  secondshift trace < items.json  find work you carry between connected apps (your agent runs this)
+
   secondshift handoff             pass work to a teammate's agent, with both of you approving it
 
   secondshift start --days 7      keep tracking and building in the background
+      --steps                     also note steps, such as "new invoice", and that you copied (off by default)
+      --no-steps                  turn that off again
       --terminal-only             do not track apps, windows and websites
   secondshift status              what the background job is doing
   secondshift stop                stop it
@@ -63,6 +73,19 @@ function makeReport({ home, dataDir, days, now }) {
   return r;
 }
 
+function setConfig(dataDir, patch) {
+  const file = path.join(dataDir, 'config.json');
+  const saved = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : {};
+  new Store(dataDir).write('config.json', `${JSON.stringify({ ...saved, ...patch }, null, 2)}\n`);
+}
+
+function handText(list) {
+  if (!list.length) return 'No chain of steps repeated four times or more, on two days or more.';
+  const lines = list.flatMap((h) => [`  ${chainText(h)}`,
+    `    ${h.runs} times on ${h.days} days, about ${time(h.secs / 3600)} each${h.copied ? `. You copied something in ${h.copied} of them${h.copiedAt === null ? '' : `, mostly in ${stepName(h.steps[h.copiedAt])}`}` : ''}`]);
+  return ['Steps you repeat by hand', ...lines].join('\n');
+}
+
 function change(store, work) {
   if (!store.lock()) throw new Error('the background job is working right now. Try again in a moment');
   try {
@@ -82,7 +105,7 @@ export async function main(argv) {
     allowPositionals: true,
     options: {
       days: { type: 'string', default: '7' }, schedule: { type: 'boolean' }, 'allow-changes': { type: 'boolean' },
-      'terminal-only': { type: 'boolean' }, rate: { type: 'string' }, last: { type: 'string', default: '30' }, demo: { type: 'boolean' }, 'no-open': { type: 'boolean' },
+      'terminal-only': { type: 'boolean' }, steps: { type: 'boolean' }, 'no-steps': { type: 'boolean' }, rate: { type: 'string' }, last: { type: 'string', default: '30' }, demo: { type: 'boolean' }, 'no-open': { type: 'boolean' },
       'data-dir': { type: 'string' }, help: { type: 'boolean', short: 'h' }, version: { type: 'boolean', short: 'v' },
     },
   });
@@ -120,9 +143,7 @@ export async function main(argv) {
       if (opt.rate !== undefined) {
         const rate = Number(opt.rate);
         if (!(rate > 0)) throw new Error('--rate must be a number above 0');
-        const file = path.join(dataDir, 'config.json');
-        const saved = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : {};
-        new Store(dataDir).write('config.json', `${JSON.stringify({ ...saved, rate }, null, 2)}\n`);
+        setConfig(dataDir, { rate });
       }
       const { advice, result } = makeReport({ home, dataDir, days });
       change(new Store(dataDir), (s) => { saveDrafts(s, result.patterns); s.save(); });
@@ -136,8 +157,8 @@ export async function main(argv) {
     }
 
     case 'watch': {
-      const { exclude, windowTitles } = readConfig(dataDir);
-      await watch({ dataDir, exclude, windowTitles });
+      const { exclude, windowTitles, steps } = readConfig(dataDir);
+      await watch({ dataDir, exclude, windowTitles, steps });
       return 0;
     }
 
@@ -169,7 +190,53 @@ export async function main(argv) {
       return 0;
     }
 
+    case 'handwork': {
+      if (opt.demo) {
+        say('Made-up person, so you can see what it does.');
+        say(handText(handwork(demoSpans())));
+        say(`\n${traceText(trace(readItems(JSON.stringify(demoItems()), ['slack', 'linear', 'gmail', 'sheets'])))}`);
+        return 0;
+      }
+      const now = Date.now();
+      const spans = readSpans(dataDir, now - days * 86_400_000, now);
+      say(spans.some((s) => 'step' in s) ? handText(handwork(spans)) : 'No steps recorded yet. If you want them: secondshift start --steps');
+      const kept = readTrace(dataDir);
+      if (kept) say('\nWork you carry between connected apps is in the report: secondshift report');
+      return 0;
+    }
+
+    case 'connect':
+    case 'disconnect': {
+      const { connected } = readConfig(dataDir);
+      if (!name) { say(connected.length ? `Connected: ${connected.join(', ')}` : 'No apps connected.'); return 0; }
+      const app = appName(positionals.slice(1).join(' '));
+      setConfig(dataDir, { connected: [...connected.filter((a) => a !== app), ...(command === 'connect' ? [app] : [])].sort() });
+      if (command === 'disconnect') {
+        dropTrace(dataDir);
+        say(`Disconnected ${app}, and deleted the counts from connected apps. To stop your agent from reading it at all, remove it in your agent's own settings too.`);
+        return 0;
+      }
+      say(`Connected ${app}. When you ask, your AI agent may now read it with the access you gave that agent, and compare it with your other connected apps.`);
+      say('Your agent, and the AI service behind it, will see what it reads. secondshift keeps only counts. Take it back: secondshift disconnect ' + app);
+      return 0;
+    }
+
+    case 'trace': {
+      const { connected } = readConfig(dataDir);
+      if (!connected.length) throw new Error('no apps connected. If you want this: secondshift connect <app>');
+      if (process.stdin.isTTY) throw new Error('your agent sends the items: secondshift trace < items.json');
+      // Read as it comes, because reading a pipe in one go fails when the other side is still writing.
+      const parts = [];
+      for await (const part of process.stdin) parts.push(part);
+      const t = trace(readItems(Buffer.concat(parts).toString('utf8'), connected));
+      saveTrace(dataDir, t);
+      say(traceText(t));
+      return 0;
+    }
+
     case 'start': {
+      if (opt.steps && opt['no-steps']) throw new Error('choose --steps or --no-steps');
+      if (opt.steps || opt['no-steps']) setConfig(dataDir, { steps: Boolean(opt.steps) });
       const entry = installApp(dataDir);
       change(new Store(dataDir), (s) => {
         s.state.period = { start: Date.now(), days };
@@ -187,6 +254,7 @@ export async function main(argv) {
         : `Tracking for ${days} days, but this machine has no cron or launchd. Have your scheduler run this every 5 minutes:\n  ${process.execPath} ${entry} tick`);
       if (device) {
         say('\nIt notes which app and website is in front, and for how long. It never takes screenshots or reads what you type.');
+        if (readConfig(dataDir).steps) say('Steps are on: it also notes common words from the address, such as "new invoice", and that you copied something, never what. Turn it off: secondshift start --no-steps');
         if (!windows) say('macOS will ask whether "node" may control your browser. Allow it to see which website is open.');
       } else if (!opt['terminal-only']) say('\nApps and windows are tracked on macOS and Windows only for now. Here it uses your terminal and browser history.');
       if (['zsh', 'bash'].includes(shell)) {

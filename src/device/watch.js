@@ -25,8 +25,8 @@ export function whenOrphaned(then, parent = process.ppid, every = 1000) {
   return () => clearInterval(timer);
 }
 
-export async function watch({ dataDir, exclude, windowTitles = false, look = sample, rounds = Infinity, every = EVERY }) {
-  const recorder = new Recorder((span) => writeSpan(dataDir, span), { exclude, every, keepTitles: windowTitles });
+export async function watch({ dataDir, exclude, windowTitles = false, steps = false, look = sample, rounds = Infinity, every = EVERY }) {
+  const recorder = new Recorder((span) => writeSpan(dataDir, span), { exclude, every, keepTitles: windowTitles, steps });
   let stopping = false;
   const stop = () => { stopping = true; recorder.flush(); process.exit(0); };
   process.once('SIGTERM', stop);
@@ -39,7 +39,7 @@ export async function watch({ dataDir, exclude, windowTitles = false, look = sam
   for (let n = 0; n < rounds && !stopping; n++) {
     // macOS shows its permission questions on the first look, and waits for the answer.
     // On Windows the first look also starts the helper.
-    const seen = await look({ timeout: n === 0 ? 120_000 : 8000, windowTitles });
+    const seen = await look({ timeout: n === 0 ? 120_000 : 8000, windowTitles, steps });
     const now = Date.now();
     if (seen.error) recorder.flush();
     else {

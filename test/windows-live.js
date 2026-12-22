@@ -41,13 +41,18 @@ try {
     const normal = await look(program, []);
     console.log(file, normal);
     assert.equal(new URL(normal.url).hostname, 'localhost');
-    assert.equal(normal.hidden, false);
+    assert.deepEqual([normal.hidden, normal.sure, 'copies' in normal], [false, true, false]);
     const secret = await look(program, [flag]);
     console.log(file, flag, secret);
     assert.deepEqual([secret.hidden, secret.url, secret.title], [true, null, null]);
     checked++;
   }
   assert.ok(checked, 'no browser found');
+  const copies = async () => (await sample({ timeout: 60_000, steps: true })).copies;
+  const before = await copies();
+  assert.equal(await copies(), before, 'looking is not copying');
+  spawnSync('clip.exe', { input: 'a secret' });
+  assert.ok(await copies() > before, 'a copy is noticed');
   console.log('What the tracker sees is right.');
 } finally {
   closeWindows();

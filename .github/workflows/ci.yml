@@ -27,6 +27,9 @@ jobs:
           node-version: ${{ matrix.node }}
       - run: npm test
       - run: npm run demo
+      - name: Notice a copy on a real Mac, without reading it
+        if: runner.os == 'macOS'
+        run: node test/mac-live.js
       # Windows PowerShell, because that is what people have.
       - name: Install on Windows as the README says
         if: runner.os == 'Windows'
