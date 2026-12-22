@@ -17,7 +17,7 @@ Your computer will show a warning the first time. [Here is why, and what to clic
 ## What you get
 
 1. **Today:** a rough first report, from the history you already have in Chrome, Edge, Brave or Arc.
-2. **After a week or a month:** the full report. It shows your time by kind of work, a scorecard against other companies, and a 90-day plan.
+2. **After a week or a month:** the full report. It shows your time by kind of work, a scorecard against other companies, and a 90-day plan. Tracking then stops by itself.
 3. **For your biggest kinds of work:** a drawing of how you do it today, which steps you would keep if you started from zero, the new way of working, and how to automate it, with words to give an AI assistant.
 
 ![Getting paid and paying bills: how it runs today, and redesigned with AI](docs/process.png)
