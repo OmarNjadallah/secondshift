@@ -4,6 +4,8 @@ import { readable } from '../build.js';
 import { BASIS, PRICE } from './advise.js';
 import { BENCHMARKS, REDESIGN_FACT } from './blueprints.js';
 import { flowMap, todayMap } from './draw.js';
+import { chainText, stepName } from './steps.js';
+import { routeFacts, routeText } from '../trace.js';
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
@@ -118,7 +120,19 @@ function plan(list) {
 <li><strong>Days 61 to 90, spread it:</strong> ${rest.length > 1 ? `add ${names(rest.slice(1))}. ` : ''}Run this report again and compare the scorecard.</li></ul>`;
 }
 
-export function page(a, { days, patterns = [], sampleData = false, redesigns = [], kpi = null, files = null } = {}) {
+function byHand(hand, traced) {
+  const seen = hand.length ? `<h2>Steps you repeat by hand</h2>
+<p class="soft">The same steps in the same order, in any app. Steps come from common words in the address, such as \u201cnew invoice\u201d. What you read, typed or copied is not recorded.</p>
+<ul>${hand.map((h) => `<li><strong>${esc(chainText(h))}</strong>: ${plural(h.runs, 'time')} on ${plural(h.days, 'day')}, about ${minutes(h.secs)} each.${h.copied ? ` In ${h.copied} of them you copied something${h.copiedAt === null ? '' : `, mostly in ${esc(stepName(h.steps[h.copiedAt]))}`}.` : ''}</li>`).join('')}</ul>
+<p>To automate one, ask your AI agent: \u201cUse secondshift to take over the steps I repeat by hand.\u201d</p>` : '';
+  const has = traced && (traced.routes.length || traced.repeats.length);
+  const apps = has ? `<h2>Work you carry between apps</h2>
+<p class="soft">From ${plural(traced.items, 'item')} in the apps you connected (${esc(traced.apps.join(', '))}), checked on ${new Date(traced.at).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}. Only these counts were kept.</p>
+<ul>${traced.routes.map((r) => `<li><strong>${esc(routeText(r))}</strong>. ${esc(routeFacts(r))}</li>`).join('')}${traced.repeats.map((r) => `<li><strong>Nearly the same ${esc(r.kind)} in ${esc(r.app)}</strong>, written ${plural(r.runs, 'time')}</li>`).join('')}</ul>` : '';
+  return seen + apps;
+}
+
+export function page(a, { days, patterns = [], sampleData = false, redesigns = [], kpi = null, files = null, hand = [], traced = null } = {}) {
   const work = a.rows.filter((r) => r.saves && r.hours > 0);
   const max = Math.max(...a.rows.map((r) => r.hours), 0.001);
   const none = a.hours === 0;
@@ -139,7 +153,8 @@ export function page(a, { days, patterns = [], sampleData = false, redesigns = [
   const table = [...work].sort((x, y) => y.saves[1] - x.saves[1]).map((r) => `<tr><td><strong>${esc(r.label)}</strong><small>${esc(r.hand)}</small><small>Mostly ${esc(r.places.join(', '))}</small></td>
 <td class="r">${time(r.hours)}</td><td class="r">${r.saves[1] ? range(r.saves, roughly) : 'None found'}</td><td class="r">${r.cost ? money(r.cost) : '\u2013'}</td>${a.worth ? `<td class="r">${r.saves[1] ? range(r.worth, money) : '\u2013'}</td>` : ''}</tr>`).join('');
 
-  const hops = a.hops.length ? `<h2>Where you may be copying by hand</h2>
+  // The steps say the same with more detail, when there are any.
+  const hops = a.hops.length && !hand.length ? `<h2>Where you may be copying by hand</h2>
 <p class="soft">You kept switching between these pairs within a few minutes. If you were moving information across, that is a good job for an automation.</p>
 <ul>${a.hops.map((h) => `<li>${esc(h.places[0])} and ${esc(h.places[1])}: ${plural(h.trips, 'round trip')} on ${plural(h.days, 'day')}</li>`).join('')}</ul>` : '';
 
@@ -165,6 +180,7 @@ ${sampleData ? '<p class="soft"><strong>Sample data.</strong> This is a made-up 
 <h1>${esc(title)}</h1>
 ${none ? '<p>Start tracking with <code>secondshift start</code>, then come back tomorrow.</p>' : `<div class="tiles">${tiles.join('')}</div>
 ${kpi ? scorecard(kpi) : ''}
+${byHand(hand, traced)}
 <h2>Where the time went</h2>
 <div class="bars">${bars}</div>
 ${files?.length ? `<h2>What came in and what went out</h2>

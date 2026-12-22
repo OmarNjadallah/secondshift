@@ -13,6 +13,33 @@ For the work that takes most of your time, the report also shows:
 
 The new designs start from blueprints for each kind of work, in [`src/device/blueprints.js`](../src/device/blueprints.js). Their targets are goals to test, not results from a study, and the report says so.
 
+## Work you do by hand, in any app
+
+Two separate ways to find it. Both are off until you turn them on, and neither has a list of apps or patterns it is limited to.
+
+**Steps, on your computer.** `secondshift start --steps` also notes what kind of page you are on and that you copied something. It then looks for chains of two to six steps that you repeat at least four times, on two days or more:
+
+```
+  crm.example (contact) → books.example (new invoice) → back
+    14 times on 6 days, about 3m each. You copied something in 12 of them, mostly in crm.example (contact)
+```
+
+- A step is made of common words in the address, from the list in [`src/device/steps.js`](../src/device/steps.js). `/acme/invoices/8841/edit` becomes "edit invoice". Names and numbers are not on the list, so they fall away.
+- For apps outside the browser it knows the app and the copying, not the page. Safari shares no steps, because it does not say whether a window is private.
+- It looks every 10 seconds, so it misses quick visits, and can place a copy one app too early or late.
+- `secondshift handwork` shows the chains. `secondshift start --no-steps` turns it off.
+
+**Connected apps, through your agent.** Steps show that you copied from a message to a ticket. They cannot show which one. If your AI agent already has access to apps such as Slack, Linear, Gmail or your CRM, you can let it compare what is in them:
+
+```sh
+secondshift connect slack
+secondshift connect linear
+```
+
+Then ask your agent what you carry between them. It passes the items to `secondshift trace`, which follows each thing you made back to where it began, through any number of apps, and counts the routes that repeat. It joins two items by a link, a shared number, the same words, or your agent's judgement, and says which. Work an integration already does is counted apart. Matches by words can be wrong, so check the examples.
+
+See both on made-up data: `secondshift handwork --demo`
+
 ## How the savings are worked out
 
 Time is sorted into kinds of work, such as email or spreadsheets. Each kind has a careful and a hopeful share of time that AI could save. Where a good study exists, the number comes from it, and the report links to it. The rest are marked as our estimates.

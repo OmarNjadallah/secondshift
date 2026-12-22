@@ -33,6 +33,7 @@ public static class SecondShift {
   [DllImport("user32.dll")] static extern bool GetLastInputInfo(ref LastInput i);
   delegate bool Each(IntPtr w, IntPtr data);
   [DllImport("user32.dll")] static extern bool EnumChildWindows(IntPtr w, Each each, IntPtr data);
+  [DllImport("user32.dll")] static extern uint GetClipboardSequenceNumber();
   [DllImport("kernel32.dll")] static extern uint GetTickCount();
   [DllImport("kernel32.dll")] static extern IntPtr OpenProcess(uint access, bool inherit, uint pid);
   [DllImport("kernel32.dll")] static extern bool CloseHandle(IntPtr h);
@@ -97,7 +98,7 @@ public static class SecondShift {
     return null;
   }
 
-  public static string Look(bool titles, string browsers) {
+  public static string Look(bool titles, bool copies, string browsers) {
     LastInput input = new LastInput();
     input.size = 8;
     GetLastInputInfo(ref input);
@@ -152,7 +153,8 @@ public static class SecondShift {
         }
       } catch (Exception) { }
     }
-    return "{\"window\":\"" + w.ToInt64() + "\",\"exe\":" + Json(exe) + ",\"about\":" + Json(about) + ",\"text\":" + Json(text) +
+    // How many times the clipboard changed. What is on it is not read.
+    return "{\"copies\":" + (copies ? GetClipboardSequenceNumber().ToString(CultureInfo.InvariantCulture) : "null") + ",\"window\":\"" + w.ToInt64() + "\",\"exe\":" + Json(exe) + ",\"about\":" + Json(about) + ",\"text\":" + Json(text) +
       ",\"name\":" + Json(name) + ",\"address\":" + Json(address) + ",\"typing\":" + (typing ? "true" : "false") +
       ",\"idle\":" + idle.ToString("0.0", CultureInfo.InvariantCulture) + "}";
   }
@@ -168,7 +170,7 @@ ${CSHARP}
 '@
 } catch { Fail $_; exit 1 }
 while ($null -ne ($ask = [Console]::In.ReadLine())) {
-  try { [Console]::Out.WriteLine([SecondShift]::Look($ask -eq 'titles', ',${BROWSERS.join(',')},')) } catch { Fail $_ }
+  try { [Console]::Out.WriteLine([SecondShift]::Look($ask -match 'titles', $ask -match 'copies', ',${BROWSERS.join(',')},')) } catch { Fail $_ }
 }`;
 
 /** "github.com/x" as the address bar shows it, to a full address. Anything that is not a website gives null. */
@@ -204,13 +206,15 @@ export function isPrivate(name) {
 export function describe(raw, last = null) {
   if (raw.error) return { error: raw.error };
   const exe = (raw.exe ?? '').toLowerCase();
-  const seen = { app: null, title: null, url: null, hidden: false, idle: raw.idle, blocked: [] };
+  const seen = { app: null, title: null, url: null, hidden: false, sure: false, idle: raw.idle, blocked: [] };
+  if (Number.isFinite(raw.copies)) seen.copies = raw.copies;
   if (!exe || NOBODY.test(exe)) return seen;
   seen.app = NAMES[exe] ?? (raw.about?.trim() || raw.exe);
   if (BROWSERS.includes(exe)) {
     seen.hidden = isPrivate(raw.name);
     if (raw.name === null || raw.address === null) seen.blocked.push('browser');
     if (seen.hidden) return seen;
+    seen.sure = true;
     seen.title = raw.text || null;
     // The address bar has your typing in it, but the page behind it is still the same one.
     const same = raw.typing && last?.window === raw.window && last.text === raw.text;
@@ -258,7 +262,7 @@ export function closeWindows() {
   refused = null;
 }
 
-export async function sampleWindows({ timeout = 8000, windowTitles = false, program = 'powershell.exe' } = {}) {
+export async function sampleWindows({ timeout = 8000, windowTitles = false, steps = false, program = 'powershell.exe' } = {}) {
   if (refused?.until > Date.now()) return { error: refused.why };
   helper ??= open(program);
   const h = helper;
@@ -266,7 +270,7 @@ export async function sampleWindows({ timeout = 8000, windowTitles = false, prog
   const raw = await new Promise((resolve) => {
     h.answer = resolve;
     timer = setTimeout(() => { if (helper === h) closeWindows(); resolve({ error: 'timeout' }); }, timeout);
-    h.child.stdin.write(windowTitles ? 'titles\n' : 'look\n');
+    h.child.stdin.write(`look${windowTitles ? ' titles' : ''}${steps ? ' copies' : ''}\n`);
   });
   clearTimeout(timer);
   h.answer = null;

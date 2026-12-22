@@ -6,17 +6,17 @@ import { sampleWindows } from './windows.js';
 
 const CHROMIUM = ['Google Chrome', 'Google Chrome Beta', 'Chromium', 'Brave Browser', 'Microsoft Edge', 'Vivaldi', 'Arc'];
 
-const script = (windowTitles) => `
+const script = (windowTitles, steps) => `
 ObjC.import('AppKit');
 ObjC.import('CoreGraphics');
-const out = { app: null, title: null, url: null, hidden: false, idle: 0, blocked: [] };
+const out = { app: null, title: null, url: null, hidden: false, sure: false, idle: 0, blocked: [] };
 out.idle = Number($.CGEventSourceSecondsSinceLastEventType(1, 4294967295));
 const front = $.NSWorkspace.sharedWorkspace.frontmostApplication;
 if (!front.isNil()) out.app = ObjC.unwrap(front.localizedName);
 if (${JSON.stringify(CHROMIUM)}.includes(out.app)) {
   try {
     const w = Application(out.app).windows[0];
-    try { out.hidden = w.mode() === 'incognito'; } catch (e) {}
+    try { const mode = w.mode(); out.hidden = mode === 'incognito'; out.sure = mode === 'normal'; } catch (e) {}
     const tab = w.activeTab;
     out.title = tab.name();
     out.url = tab.url();
@@ -28,6 +28,8 @@ if (${JSON.stringify(CHROMIUM)}.includes(out.app)) {
     out.url = d.url();
   } catch (e) { out.blocked.push('browser'); }
 }
+// How many times something was copied since the computer started. What was copied is not read.
+if (${Boolean(steps)}) out.copies = Number($.NSPasteboard.generalPasteboard.changeCount);
 if (${Boolean(windowTitles)} && out.app && !out.title) {
   try {
     out.title = Application('System Events').processes.whose({ frontmost: true })[0].windows[0].name();
@@ -40,8 +42,8 @@ JSON.stringify(out);
  * windowTitles needs the Accessibility permission for node, which any other script run by the same
  * node would then share. So it is off unless the person turns it on.
  */
-function sampleMac({ timeout = 8000, windowTitles = false } = {}) {
-  const r = spawnSync('osascript', ['-l', 'JavaScript', '-e', script(windowTitles)], { encoding: 'utf8', timeout });
+function sampleMac({ timeout = 8000, windowTitles = false, steps = false } = {}) {
+  const r = spawnSync('osascript', ['-l', 'JavaScript', '-e', script(windowTitles, steps)], { encoding: 'utf8', timeout });
   if (r.error) return { error: r.error.code === 'ETIMEDOUT' ? 'timeout' : r.error.message };
   if (r.status !== 0) return { error: r.stderr.trim().split('\n').at(-1) };
   try { return JSON.parse(r.stdout); } catch { return { error: 'unreadable answer from osascript' }; }

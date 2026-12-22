@@ -79,6 +79,18 @@ secondshift report --rate 40     # your hour is worth $40
 
 The samples are made up. Savings are estimates: where a good study exists, the report uses it and links to it. [How the numbers are worked out](docs/how-it-works.md)
 
+## What do you carry between apps by hand?
+
+A message becomes a ticket. An email becomes a row in a sheet. secondshift can find work like that in any apps, not from a fixed list. Both ways are off until you turn them on:
+
+```sh
+secondshift start --steps        # note steps such as "new invoice", and that you copied something
+secondshift connect slack        # let your AI agent compare what is in the apps you choose
+secondshift handwork --demo      # see it on made-up data
+```
+
+In the made-up data, all 10 tickets began as a message. Then ask your agent to take the work over. [How it works, and what it misses](docs/how-it-works.md#work-you-do-by-hand-in-any-app)
+
 ## Where does your team's work wait?
 
 Run this inside a repository:
@@ -110,10 +122,11 @@ Handoffs are signed files in that folder. They are **not encrypted**, so anyone 
 | --- | --- |
 | Commands from your shell, Claude Code and Codex history | Commands that look like they hold a password or key |
 | With tracking on: the app in front, and the website, such as `github.com` | Screenshots, or what you type |
+| Only with `--steps`: a few common words from the address, such as "new invoice", and that you copied something | What you copied |
 | With tracking on: how many files come in and go out, by type | File names, page titles or full web addresses |
 | For the report: your browser history | Sites in private windows, or banks and password managers it recognises |
 
-- **Your history is not sent anywhere.** The program has no network code, no account and no AI call. Only `flow` goes online: it reads the repository through your own `gh`. If you use it through an agent, the agent reads what it prints, and so does the AI service behind that agent.
+- **Your history is not sent anywhere.** The program has no network code, no account and no AI call. Only `flow` goes online: it reads the repository through your own `gh`. If you use it through an agent, the agent reads what it prints, and so does the AI service behind that agent. If you connect an app, they also see what the agent reads there, and secondshift keeps only counts.
 - **Nothing runs until you approve it.** Drafts cannot run. Anything that changes files needs a second yes before it can be scheduled, and anything it recognises as able to delete or publish is never scheduled.
 - **You can erase it.** Records go after 180 days, or right away with `secondshift forget`. They are not encrypted yet. [More on security](SECURITY.md)
 
