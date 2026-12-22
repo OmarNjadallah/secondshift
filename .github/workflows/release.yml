@@ -1,10 +1,11 @@
 name: Release
 
 # A tag such as v1.0.0 builds both apps and prepares a draft release. A person publishes it.
-# Started by hand, it only builds and tests, and keeps the installers for a week.
+# On a release/ branch, or started by hand, it only builds and tests, and keeps the installers for a week.
 on:
   push:
     tags: ['v*']
+    branches: ['release/**']
   workflow_dispatch:
 
 permissions:

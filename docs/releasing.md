@@ -1,7 +1,7 @@
 # Releasing
 
 1. Set the version in `package.json` and write `docs/releases/v<version>.md`.
-2. Run the Release workflow by hand on that branch. Install both apps it makes on real computers.
+2. Push that to a branch called `release/v<version>`, which builds both apps. Download them from the workflow run and install them on real computers.
 3. Merge, then push the tag: `git tag v<version> && git push origin v<version>`.
 4. The workflow makes a **draft** release. Read it, then press Publish.
 
