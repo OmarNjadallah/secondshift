@@ -8,27 +8,38 @@ Free. No account. Nothing leaves your computer.
 
 ### [Download for Mac](https://github.com/OmarNjadallah/secondshift/releases/latest/download/secondshift-mac.dmg) &nbsp; · &nbsp; [Download for Windows](https://github.com/OmarNjadallah/secondshift/releases/latest/download/secondshift-windows.exe)
 
+> **Not released yet.** The first version is being tested on Mac and Windows. The download links start working when it is out.
+
 Your computer will show a warning the first time. [Here is why, and what to click](#the-first-time-you-open-it).
 
 ![Top of a sample report: AI could save 3h 45m to 12h 25m in 14 days](docs/report.png)
 
 <sub>The top of a sample report, for a made-up person.</sub>
 
-## What you get
+## How it works
 
-1. **Today:** a rough first report, from the history you already have in Chrome, Edge, Brave or Arc.
-2. **After a week or a month:** the full report. It shows your time by kind of work, a scorecard against other companies, and a 90-day plan. Tracking then stops by itself.
-3. **For your biggest kinds of work:** a drawing of how you do it today, which steps you would keep if you started from zero, the new way of working, and how to automate it, with words to give an AI assistant.
+secondshift is a small app that sits beside your clock, in the menu bar on a Mac or the taskbar on Windows.
 
-![Getting paid and paying bills: how it runs today, and redesigned with AI](docs/process.png)
-
-The money and time figures are estimates. Where a good study exists, the report uses it and links to it. The redesign targets are goals to test, not promises. [How it works](docs/how-it-works.md)
-
-## The app
+1. **You agree first.** The app lists what it records and what it never records. Nothing is recorded until you say yes.
+2. **You work as usual,** for 7 or 30 days. Every few seconds the app notes which app or website is in front of you. You can pause it whenever you like.
+3. **It sorts your time by kind of work,** such as email, invoices, sales, hiring or spreadsheets.
+4. **You get a report.** Tracking then stops by itself. You don't have to wait for the end: a rough first report comes from the history you already have in Chrome, Edge, Brave or Arc.
 
 ![The app on day 1 of 7, with today's time per app and website](docs/app.png)
 
-It asks for your agreement before it records anything. Then it sits quietly beside your clock. You can pause it, leave out apps and sites, open an early report, or delete everything at any time.
+## What the report tells you
+
+- **Where your time went,** by kind of work, app and website.
+- **What AI could take over,** the hours it could save, what the AI would cost, and what is left over for you.
+- **How you compare,** with published figures from other workplaces, and a target for the next 90 days.
+- **How to do the work differently.** For your biggest kinds of work, it draws how you do it today, asks which steps would exist if you started from zero, and draws the new way.
+- **How to automate it,** step by step, with words you can give to an AI assistant.
+
+![Getting paid and paying bills: how it runs today, and redesigned with AI](docs/process.png)
+
+The money and time figures are estimates. Where a good study exists, the report uses it and links to it. The redesign targets are goals to test, not promises. [How the numbers are worked out](docs/how-it-works.md)
+
+secondshift tells you what to automate and how. It does not connect to your email or accounting, or change anything in them.
 
 ## The first time you open it
 
@@ -99,6 +110,17 @@ secondshift --help               # everything else, such as start, stop and forg
 ```
 
 To add an app or a kind of work it does not know yet, start with [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## Coming next
+
+Not in this version yet, and in no fixed order:
+
+- **For teams:** see how work moves between people. Each person approves what they share before anyone else sees it.
+- **Encrypted records,** so other programs on your computer can't read them.
+- **A Mac app that opens without the warning.**
+- **A Microsoft Store version,** which should install without the warning too.
+
+Want something else? [Tell us](https://github.com/OmarNjadallah/secondshift/issues/new/choose).
 
 ## Limits
 
