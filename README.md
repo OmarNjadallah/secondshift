@@ -81,40 +81,39 @@ The samples are made up. Savings are estimates: where a good study exists, the r
 
 ## What do you carry between apps by hand?
 
-A message becomes a ticket. An email becomes a row in a sheet. secondshift can find work like that in any apps, not from a fixed list. Both ways are off until you turn them on:
+A message becomes a ticket. An email becomes a row in a sheet. secondshift can find work like that between any apps, so your agent can take it over. See it on made-up data:
 
 ```sh
-secondshift start --steps        # note steps such as "new invoice", and that you copied something
-secondshift connect slack        # let your AI agent compare what is in the apps you choose
-secondshift handwork --demo      # see it on made-up data
+secondshift handwork --demo
 ```
 
-In the made-up data, all 10 tickets began as a message. Then ask your agent to take the work over. [How it works, and what it misses](docs/how-it-works.md#work-you-do-by-hand-in-any-app)
+It is off until you turn it on, with `secondshift start --steps` for this computer, or `secondshift connect slack` to let your agent compare the apps you choose. [How it works, and what it misses](docs/how-it-works.md#work-you-do-by-hand-in-any-app)
 
-## Where does your team's work wait?
+## Working in a team?
 
-Run this inside a repository:
+Both of these are new, and no real team has used them yet.
 
-```sh
-secondshift flow          # your team's last 30 merged pull requests
-secondshift flow --demo   # a made-up team
-```
+**See where work waits.** `secondshift flow` follows your team's last 30 merged pull requests from first commit to release, and shows which step takes longest. It never times a person. Try `secondshift flow --demo` first.
 
-It follows each change from first commit to release, shows which step takes longest, and suggests what to try first. In the made-up team, 93% of the time from first commit to merge was waiting.
+**Hand work to a teammate's agent.** Your agent drafts what was done and what is needed next. You read it and send it. Your teammate accepts it, and only then does their agent see it.
 
-It needs the [GitHub command line](https://cli.github.com), uses only what your team can already see on GitHub, saves nothing, and never times a person. It is new, and has not been tried on a real team yet.
+<details>
+<summary>How to set these up</summary>
 
-## Hand work to a teammate's agent
+`flow` runs inside a repository. It needs the [GitHub command line](https://cli.github.com), uses only what your team can already see on GitHub, and saves nothing.
 
-Your agent drafts what was done and what is needed next. You read it and send it. Your teammate reads it and accepts it, and only then does their agent see it.
+Handoffs go through a folder your team already shares, and only your team can open:
 
 ```sh
-secondshift handoff setup ana ~/Shared/handoffs   # a folder your team already shares
+secondshift handoff setup ana ~/Shared/handoffs   # your name, and the shared folder
+secondshift handoff add ben <key>                 # a teammate, with the key they gave you
 secondshift handoff send <id>                     # read your agent's draft, then sign it
 secondshift handoff accept <id>                   # read what arrived, then let your agent see it
 ```
 
-Handoffs are signed files in that folder. They are **not encrypted**, so anyone who can open the folder can read them. This is new, and no real team has used it yet. [What it protects against, and what it does not](SECURITY.md#handoffs)
+They are signed, but **not encrypted**, so anyone who can open the folder can read them. [What handoffs protect against, and what they do not](SECURITY.md#handoffs)
+
+</details>
 
 ## What it sees
 
