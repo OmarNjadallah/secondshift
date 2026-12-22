@@ -10,7 +10,7 @@ Free. No account. Nothing leaves your computer.
 
 Your computer will show a warning the first time. [Here is why, and what to click](#the-first-time-you-open-it).
 
-![Top of a sample report: AI could save 2h 5m to 12h 35m in 14 days, at a cost of $61](docs/report.png)
+![Top of a sample report: AI could save 3h 45m to 12h 25m in 14 days](docs/report.png)
 
 <sub>The top of a sample report, for a made-up person.</sub>
 
@@ -18,9 +18,9 @@ Your computer will show a warning the first time. [Here is why, and what to clic
 
 1. **Today:** a rough first report, from the history you already have in Chrome, Edge, Brave or Arc.
 2. **After a week or a month:** the full report. It shows your time by kind of work, a scorecard against other companies, and a 90-day plan.
-3. **For your biggest kinds of work:** a drawing of how you do it today, which steps you would keep if you started from zero, and the new way of working.
+3. **For your biggest kinds of work:** a drawing of how you do it today, which steps you would keep if you started from zero, the new way of working, and how to automate it, with words to give an AI assistant.
 
-![A process drawn as it runs today, and redesigned with AI](docs/process.png)
+![Getting paid and paying bills: how it runs today, and redesigned with AI](docs/process.png)
 
 The money and time figures are estimates. Where a good study exists, the report uses it and links to it. The redesign targets are goals to test, not promises. [How it works](docs/how-it-works.md)
 
