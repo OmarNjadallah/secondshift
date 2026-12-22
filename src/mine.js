@@ -8,6 +8,10 @@ const GAP_MS = 15 * 60 * 1000;
 const MAX_STEPS = 8;
 const MIN_RUNS = 3;
 const MIN_DAYS = 2;
+// Many shells save no times. Then the order is all there is, so ask for more repeats, and that they are
+// spread over more commands than people usually type in one sitting.
+const UNDATED_RUNS = 4;
+const UNDATED_SPREAD = 100;
 const MAX_INPUTS = 3;
 // Glances that people sprinkle between real steps. They would hide otherwise identical sequences.
 const NOISE = /^(ls|ll|la|l|clear|pwd|history|exit|logout|cls|git status|git st|gst|secondshift\b.*)(\s+-\S+)*$/;
@@ -63,6 +67,8 @@ export function toSegments(events) {
     for (const e of stream) {
       if (last !== null && e.ts - last > GAP_MS) cut();
       last = e.ts;
+      // Without times, these are the only signs that one stretch of work ended and another began.
+      if (e.ts === null && (isFreshStart(e.cmd) || /^(exit|logout)\b/.test(e.cmd))) cut();
       if (NOISE.test(e.cmd)) continue;
       const step = toStep(e);
       if (e.cmd.includes('\n') || e.cmd.length > 400 || onlyPowerShell(e) || isInteractive(step.tokens) || (e.exit !== null && e.exit !== 0)) {
@@ -77,6 +83,8 @@ export function toSegments(events) {
   }
   return segments;
 }
+
+const isFreshStart = (cmd) => /^cd(\s*$|\s+["']?([~/]|\$HOME\b|[A-Za-z]:))/.test(cmd);
 
 const isCd = (key) => /^cd( \u25a1)?$/.test(key);
 
@@ -118,7 +126,12 @@ function free(runs, claimed) {
   });
 }
 
-const enough = (runs) => runs.length >= MIN_RUNS && new Set(runs.map((r) => dayKey(r[0].event.ts))).size >= MIN_DAYS;
+const daysOf = (runs) => new Set(runs.map((r) => dayKey(r[0].event.ts))).size;
+
+function enough(runs) {
+  if (!runs.length || runs[0][0].event.ts !== null) return runs.length >= MIN_RUNS && daysOf(runs) >= MIN_DAYS;
+  return runs.length >= UNDATED_RUNS && runs.at(-1)[0].event.order - runs[0][0].event.order >= UNDATED_SPREAD;
+}
 
 /** Compare every run slot by slot. Values that never change become text, the rest become inputs. */
 function describe(runs) {
@@ -166,9 +179,11 @@ function nameFor(runs) {
   return chosen.join('-').slice(0, 40).replace(/-$/, '') || 'routine';
 }
 
+/** `events` either all have a time, or none has. Undated ones carry their place in the history as `order`. */
 export function mine(events, { limit = 12 } = {}) {
+  const dated = events[0]?.ts !== null;
   const segments = toSegments(events);
-  const days = new Set(events.map((e) => dayKey(e.ts)));
+  const days = new Set(dated ? events.map((e) => dayKey(e.ts)) : []);
   let candidates = [...windows(segments)]
     .map(([id, runs]) => ({ keys: id.split('\n'), runs }))
     .filter((c) => enough(c.runs) && worthwhile(c.keys, c.runs[0]));
@@ -192,12 +207,12 @@ export function mine(events, { limit = 12 } = {}) {
       steps: best.steps,
       inputs: best.inputs.map((i) => ({ example: i.example })),
       runs: best.runs.length,
-      days: new Set(best.runs.map((r) => dayKey(r[0].event.ts))).size,
+      days: dated ? daysOf(best.runs) : null,
       // The run itself still costs one command, so only the others are saved.
       saved: best.runs.length * (best.keys.length - 1),
-      medianMs: median(best.runs.map((r) => r.at(-1).event.ts - r[0].event.ts)),
+      medianMs: dated ? median(best.runs.map((r) => r.at(-1).event.ts - r[0].event.ts)) : null,
       cwd: cwds.size === 1 ? [...cwds][0] : null,
-      habit: habitOf(best.runs, days),
+      habit: dated ? habitOf(best.runs, days) : null,
       agents: best.runs.every((r) => r[0].event.source in AGENTS) ? [...new Set(best.runs.map((r) => r[0].event.source))] : [],
     });
   }
@@ -209,15 +224,27 @@ const matches = (pattern, run) => pattern.keys.every((k, s) => k === run[s].key 
 
 /**
  * Would these automations have been any use? Learn from the first 70% of active days only,
- * then count how often the result matches work in the days it never saw.
+ * then count how often the result matches work in the days it never saw. Without times, the first 70%
+ * of the commands stand in for the days.
  */
 export function backtest(events) {
+  if (events.length && events[0].ts === null) {
+    if (events.length < UNDATED_SPREAD * 2) return null;
+    const cut = Math.ceil(events.length * 0.7);
+    return { learnCommands: cut, ...check(events.slice(0, cut), events.slice(cut)) };
+  }
   const days = [...new Set(events.map((e) => dayKey(e.ts)))].sort();
   if (days.length < 4) return null;
   const learnDays = Math.min(days.length - 1, Math.ceil(days.length * 0.7));
   const cutoff = days[learnDays];
-  const learned = mine(events.filter((e) => dayKey(e.ts) < cutoff));
-  const unseen = events.filter((e) => dayKey(e.ts) >= cutoff);
+  return {
+    learnDays, testDays: days.length - learnDays,
+    ...check(events.filter((e) => dayKey(e.ts) < cutoff), events.filter((e) => dayKey(e.ts) >= cutoff)),
+  };
+}
+
+function check(known, unseen) {
+  const learned = mine(known);
   const seen = windows(toSegments(unseen));
   const claimed = new Set();
   let hits = 0;
@@ -231,7 +258,6 @@ export function backtest(events) {
     covered += runs.length * p.keys.length;
   }
   return {
-    learnDays, testDays: days.length - learnDays, learned: learned.length, used: used.size,
-    hits, covered, commands: unseen.length,
+    learned: learned.length, used: used.size, hits, covered, commands: unseen.length,
   };
 }

@@ -88,12 +88,12 @@ Finding routines in the past is easy. So secondshift also tests itself: it learn
 
 | Source | Where | Notes |
 | --- | --- | --- |
-| zsh | `~/.zsh_history` | Needs `setopt EXTENDED_HISTORY` to have times. Oh My Zsh turns it on. |
-| bash | `~/.bash_history` | Needs `HISTTIMEFORMAT` to be set to have times. |
+| zsh | `~/.zsh_history` | Saves times only with `setopt EXTENDED_HISTORY`. Oh My Zsh turns it on. |
+| bash | `~/.bash_history` | Saves times only when `HISTTIMEFORMAT` is set. |
 | fish | `~/.local/share/fish/fish_history` | Works as is. |
 | Claude Code | `~/.claude/projects` | Only the shell commands it ran. |
 | Codex | `~/.codex/sessions` | Only the shell commands it ran. Sessions Codex has compressed need Node 22.15 or newer. |
-| PowerShell | Added by you, see the shell hook | PowerShell saves no times by itself. Commands that only PowerShell understands do not become scripts. |
+| PowerShell | Its own history file, and the shell hook if you add it | Saves no times without the hook. Commands that only PowerShell understands do not become scripts. |
 | Chrome, Arc, Brave, Edge | Their history files | Used for the time before you started tracking. |
 | Apps and websites | Watched live | macOS and Windows. Linux gets the terminal and browser history only. |
 | Files in and out | The macOS file index, or your user folder on Windows | Counts by type only, never names. |
@@ -101,7 +101,16 @@ Finding routines in the past is easy. So secondshift also tests itself: it learn
 
 Scripts built from your routines run in bash. On Windows that needs [Git for Windows](https://git-scm.com).
 
-Commands without a time are left out, because there is no way to tell which week they belong to.
+### History without times
+
+Many shells save commands in order, but not when you ran them. `secondshift` still finds routines there, and is stricter about it:
+
+- A routine must come back at least four times, spread over 100 commands or more. That takes the place of "three times, on two days or more".
+- It reads the last 2,000 such commands of each shell, whatever `--days` says, because they can be from any week.
+- It learns from the first 70% of the commands, and checks itself on the rest.
+- It cannot know the time of day, so it never suggests a schedule for them.
+
+The background job, `secondshift report` and `secondshift card` leave these commands out, because those are about a number of days.
 
 ## On a Mac
 

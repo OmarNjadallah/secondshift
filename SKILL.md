@@ -23,6 +23,8 @@ CLI list                 # the drafts it wrote
 CLI show <name>          # one script
 ```
 
+If it says the commands were saved without a time, they can be from any week, so do not call them recent, and do not offer a schedule.
+
 If there is little history, say so. Offer `CLI start --days 7`, which keeps tracking in the background, and `CLI demo`, which shows made-up data. Only run `start` when the user agrees: on a Mac or Windows PC it also records which app and website is in front.
 
 For time spent across apps and websites, use `CLI report --days 30 --no-open`. It prints the headline and the path of a full HTML report.

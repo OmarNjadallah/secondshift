@@ -149,6 +149,20 @@ function walk(dir, since, name = /\.jsonl$/) {
   });
 }
 
+// Old habits stop mattering, and without times there is no other way to tell which are old.
+const MOST_UNDATED = 2000;
+
+/** With the hook on, the shell saves the same command again, without a time. Take away one copy for each. */
+function withoutHooked(undated, hook) {
+  const left = new Map();
+  for (const e of hook) left.set(e.cmd, (left.get(e.cmd) ?? 0) + 1);
+  return undated.reverse().filter((e) => {
+    const n = left.get(e.cmd) ?? 0;
+    if (n) left.set(e.cmd, n - 1);
+    return !n;
+  }).reverse();
+}
+
 /** Read everything from the last `days` days. Commands holding secrets are dropped here, before any other code sees them. */
 export function collect({ home, dataDir, since, until = Date.now() }) {
   const read = (file, parse, encoding) => {
@@ -181,8 +195,12 @@ export function collect({ home, dataDir, since, until = Date.now() }) {
   const unique = history.filter((e) => !(seen.get(e.cmd) ?? []).some((ts) => Math.abs(ts - e.ts) <= 5000));
 
   const all = [...hook, ...unique, ...claude, ...codex.values()].filter((e) => e.cmd);
-  const undated = all.filter((e) => e.ts === null).length;
+  const loose = withoutHooked(all.filter((e) => e.ts === null), hook);
+  const recent = [...new Set(loose.map((e) => e.source))].flatMap((s) => loose.filter((e) => e.source === s).slice(-MOST_UNDATED));
+  const undated = recent.filter((e) => !hasSecret(e.cmd)).map((e, order) => ({ ...e, order }));
   const inRange = all.filter((e) => e.ts !== null && e.ts >= since && e.ts <= until);
   const events = inRange.filter((e) => !hasSecret(e.cmd)).sort((a, b) => a.ts - b.ts);
-  return { events, undated, withSecrets: inRange.length - events.length };
+  return {
+    events, undated, withSecrets: inRange.length - events.length, undatedSecrets: recent.length - undated.length,
+  };
 }

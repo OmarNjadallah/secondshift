@@ -7,7 +7,7 @@ import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { bash } from '../src/build.js';
 import { demoHistory } from '../src/demo.js';
-import { cardSvg } from '../src/report.js';
+import { cardSvg, reportMarkdown, reportText } from '../src/report.js';
 import { cronLine, plist, withoutCron } from '../src/service.js';
 import { approve, drop, isDue, saveDrafts, study, tick } from '../src/shift.js';
 import { Store } from '../src/store.js';
@@ -158,4 +158,30 @@ test('a scheduled automation keeps running after the tracking period', () => {
   approve(store, a.name, { schedule: true, allowChanges: true });
   store.state.period = { start: NOW - 20 * DAY, days: 14, ended: NOW - DAY };
   assert.deepEqual(tick(store, { home, now: new Date(2026, 0, 16, 14, 1).getTime(), exists: () => true }).ran, [a.name]);
+});
+
+test('a shell that saves no times still gets an answer when asked, and nothing in the background', () => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'ss-'));
+  fs.writeFileSync(path.join(home, '.zsh_history'), demoHistory(NOW).replace(/^: \d+:0;/gm, ''));
+  const look = (useUndated) => study({ home, dataDir: path.join(home, 'data'), days: 7, now: NOW, exists: () => true, useUndated });
+  assert.deepEqual(look(false).patterns, []);
+  const r = look(true);
+  assert.ok(r.patterns.some((p) => p.name === 'lint-test-push'));
+  const text = reportText(r);
+  assert.match(text, /Your saved history/);
+  assert.match(text, /setopt EXTENDED_HISTORY/);
+  assert.doesNotMatch(text, /null|NaN|1970|last 7 days/);
+
+  // Someone who already saves times is not told to turn it on.
+  fs.appendFileSync(path.join(home, '.zsh_history'), `: ${NOW / 1000 - 60}:0;npm test\n`);
+  assert.doesNotMatch(reportText(look(true)), /EXTENDED_HISTORY/);
+
+  // A dated draft knows more, so an undated count does not replace it.
+  const store = new Store(path.join(home, 'data'));
+  const p = r.patterns.find((x) => x.name === 'lint-test-push');
+  saveDrafts(store, [{ ...p, days: 5, habit: { minute: 600, weekdays: true } }]);
+  saveDrafts(store, [p]);
+  assert.equal(store.find('lint-test-push').days, 5);
+  saveDrafts(store, r.patterns);
+  assert.doesNotMatch(reportMarkdown(r, store.list()), /null/);
 });
