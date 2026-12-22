@@ -78,7 +78,7 @@ secondshift flow --demo   # a made-up team
 
 It follows each change from first commit to release, shows which step takes longest, and suggests what to try first. In the made-up team, 93% of the time from first commit to merge was waiting.
 
-It needs the [GitHub command line](https://cli.github.com), uses only what your team can already see on GitHub, saves nothing, and never times a person. It is new, and has only been tested on made-up pull requests so far.
+It needs the [GitHub command line](https://cli.github.com), uses only what your team can already see on GitHub, saves nothing, and never times a person. It is new, and has not been tried on a real team yet.
 
 ## What it sees
 
