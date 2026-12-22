@@ -219,3 +219,13 @@ test('files in and out are counted once, without system files or names', () => {
     [{ type: 'PDFs', received: 1, made: 0 }, { type: 'Spreadsheets', received: 0, made: 1 }]);
   assert.equal(filesInOut({ home: '/h', since: 0, until: 1, platform: 'darwin', search: () => null }), null);
 });
+
+test('start refuses while the desktop app is tracking', () => {
+  const home = temp();
+  fs.writeFileSync(path.join(home, 'app.pid'), String(process.pid));
+  const cli = path.resolve(import.meta.dirname, '../bin/secondshift.js');
+  const r = spawnSync(process.execPath, [cli, 'start'], { encoding: 'utf8', env: { ...process.env, HOME: home, SECONDSHIFT_HOME: home } });
+  assert.equal(r.status, 1);
+  assert.match(r.stderr, /already tracking/);
+  assert.equal(fs.existsSync(path.join(home, 'app')), false);
+});

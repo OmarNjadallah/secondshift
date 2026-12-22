@@ -45,6 +45,14 @@ Everything stays in ~/.secondshift. Nothing is sent anywhere.`;
 const KEEP_DAYS = 180;
 const say = (s) => process.stdout.write(`${s}\n`);
 
+/** The desktop app writes its process id here while it tracks. */
+function appIsTracking(dataDir) {
+  let pid;
+  try { pid = Number(fs.readFileSync(path.join(dataDir, 'app.pid'), 'utf8')); } catch { return false; }
+  if (!Number.isInteger(pid) || pid <= 0) return false;
+  try { process.kill(pid, 0); return true; } catch (e) { return e.code === 'EPERM'; }
+}
+
 const reportFile = (dataDir) => path.join(dataDir, 'reports', 'latest.html');
 
 function makeReport({ home, dataDir, days, now }) {
@@ -145,6 +153,7 @@ export async function main(argv) {
     }
 
     case 'start': {
+      if (appIsTracking(dataDir)) throw new Error('the secondshift app is already tracking. Stop it there first, or everything is recorded twice');
       const entry = installApp(dataDir);
       change(new Store(dataDir), (s) => {
         s.state.period = { start: Date.now(), days };
