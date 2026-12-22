@@ -9,6 +9,7 @@ import { clean } from '../src/device/activity.js';
 import { kindOf } from '../src/device/advise.js';
 import { countTypes, walk } from '../src/device/files.js';
 import { sample } from '../src/device/sample.js';
+import { whenOrphaned } from '../src/device/watch.js';
 import { addressToUrl, closeWindows, describe, isPrivate } from '../src/device/windows.js';
 import { hookLine, hookScript, unixPath } from '../src/hook.js';
 import { mine } from '../src/mine.js';
@@ -89,6 +90,15 @@ test('automations use the bash of Git for Windows, never the Linux one', () => {
   assert.equal(find(['C:\\Program Files\\Git\\bin\\bash.exe']), 'C:\\Program Files\\Git\\bin\\bash.exe');
   assert.equal(find(['D:\\Tools\\Git\\bin\\bash.exe', 'C:\\Program Files\\Git\\bin\\bash.exe']), 'D:\\Tools\\Git\\bin\\bash.exe');
   assert.equal(unixPath('C:\\Users\\me\\.secondshift'), '/c/Users/me/.secondshift');
+});
+
+test('the watcher notices when what started it is gone', async () => {
+  const gone = spawnSync(process.execPath, ['-e', '']).pid;
+  const told = [];
+  const stops = [whenOrphaned(() => told.push('alive'), process.pid, 5), whenOrphaned(() => told.push('gone'), gone, 5)];
+  await new Promise((r) => { setTimeout(r, 200); });
+  stops.forEach((s) => s());
+  assert.deepEqual(told, ['gone']);
 });
 
 test('files on Windows are found by type and time, without system folders', () => {
