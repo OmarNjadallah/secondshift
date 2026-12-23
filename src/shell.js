@@ -92,13 +92,26 @@ export function isLongRunning(tokens) {
 }
 
 const DANGER = [
-  /^sudo\b/, /^(rm|rmdir|dd|mkfs\S*|shred|truncate|kill|killall|pkill|shutdown|reboot)\b/,
-  /^git push\b.*(\s-f\b|--force|--delete|--mirror|\s:|\s\+)/, /^git (reset\b.*--hard|clean\b|filter-branch|filter-repo)/,
-  /^git (branch\b.*\s-D\b|checkout\b.*\s--(\s|$)|checkout \.|restore\b|stash (drop|clear))/,
-  /^(kubectl|helm|gcloud|aws|az|gh|docker|heroku|fly|flyctl|vercel|netlify)\b.*\b(delete|destroy|rm|rmi|prune|remove|terminate\S*|uninstall|down|--prod)\b/,
-  /^docker[ -]compose .*\bdown\b/,
-  /^(terraform|tofu|pulumi)\b.*\b(apply|destroy|up)\b/, /^(npm|pnpm|yarn|cargo|twine|gem)\b.*\b(publish|upload|push)\b/,
-  /\b(drop (table|database|schema)|truncate table|delete from)\b/i, /^(find)\b.*\s(-delete|-exec)\b/,
+  /^(sudo|doas)\b/, /^(rm|rmdir|unlink|dd|mkfs\S*|shred|truncate|kill|killall|pkill|shutdown|reboot|dropdb|dropuser)(\s|$)/,
+  /^git push\b.*(\s-\w*[fd]|--force|--delete|--mirror|--prune|\s:|\s\+)/, /^git (reset\b.*--hard|clean\b|filter-branch|filter-repo)/,
+  /^git (branch\b.*\s(-\w*[dD]|--delete)\b|tag\b.*\s(-d|--delete)\b|worktree remove|checkout\b.*\s--(\s|$)|checkout \.|restore\b|stash (drop|clear))/,
+  /^(kubectl|oc|helm|gcloud|gsutil|aws|az|gh|docker|podman|heroku|fly|flyctl|vercel|netlify|firebase|wrangler|supabase|railway)\b.*\b(delete|destroy|(?<!--)rm|rb|rmi|prune|remove|terminate\S*|uninstall|down)\b/,
+  /^docker[ -]compose .*\bdown\b/, /^(rsync|aws)\b.*\s--(delete|remove-source-files)/,
+  /^(terraform|tofu|pulumi)\b.*\b(apply|destroy|up)\b/,
+  /^git push\b.*\s(heroku|dokku|prod|production)(\s|$)/,
+  // Publishing: a package, an image, a release, or a site other people see.
+  /^(npm|pnpm|yarn|bun|deno|cargo|twine|gem|poetry|uv|hatch|flit|changeset|lerna|vsce|ovsx|mvn|dotnet|goreleaser|semantic-release)\b(?!(\s+-\S+)*\s+(install|add|i|why|info|view)\s).*\b(publish|unpublish|upload|push|deploy|yank)\b/,
+  /^(goreleaser|semantic-release)\b.*\brelease\b/, /^(docker|podman)\b.*(\bpush\b|\s--push\b)/, /^gh release (create|edit|upload)\b/, /^eas (submit|update)\b/,
+  /^(vercel|netlify|heroku|fly|flyctl|firebase|wrangler|serverless|sls|cdk|sam|amplify|gcloud|railway|surge|gh-pages|cap|kamal)\b.*\b(deploy|publish|promote|rollback|remove|destroy|delete)\b/,
+  /^(vercel|netlify)\b.*\s--prod\b/, /^railway up\b/, /^(surge|gh-pages|semantic-release)(\s|$)/,
+  // Whatever a project's own task is called, these names say what it does.
+  /^(npm|pnpm|yarn|bun|make|just|task|rake|composer|gradle|\.?gradlew)\b(?!(\s+-\S+)*\s+(install|add|i|why|info|view)\s).*(\s|:)(deploy|publish|release)(?![\w.\/=])/,
+  // Data.
+  /\b(drop (table|database|schema)|truncate table|delete from)\b/i, /^redis-cli\b.*\bflush(all|db)\b/i,
+  /^(rails|rake|prisma|supabase|php|artisan|sequelize|knex)\b.*\b(db:(drop|reset|purge|wipe)|db:schema:load|migrate[: ](reset|fresh)|db (reset|drop))\b/,
+  /^prisma db push\b.*--(force-reset|accept-data-loss)/,
+  /^(curl|gh api|https?|xh)\b.*(\s(-X|--request|--method)[= ]?\s*["']?|\s)DELETE\b/, /^crontab\b.*\s-\w*r/,
+  /^(find|fd)\b.*\s(-delete|-exec(dir)?|-ok(dir)?)\b/,
 ];
 const READS = [
   /^git (status|log|diff|show|fetch|blame|rev-parse|describe|shortlog|remote -v|branch( -[avr]+)*$)/,
@@ -117,12 +130,38 @@ function plainLine(words) {
   return line.replace(/^git( -[Cc] \S+)+/, 'git');
 }
 
+// Words that only start another command, so what follows is what counts.
+const SHELL_WORDS = /^(do|then|else|elif|if|while|until|!|\{|\()$/;
+const RUNNERS = /^(xargs|parallel|npx|bunx|pnpx|uvx|pipx|pnpm|yarn|bun|bundle|poetry|uv|timeout|gtimeout|nice|ionice|caffeinate|env|dotenv|php|ssh)$/;
+const EVALS = /^(ba|z|da|k)?sh$|^(eval|ssh|fish|xargs|parallel)$/;
+
+/** Is there a deleting or publishing command in here, also behind another program, in quotes or in a loop? */
+function isDanger(command, deep = 0) {
+  if (deep > 3) return true;
+  if (/\brm\s+-\w*[rf]/i.test(command)) return true;
+  return simpleCommands(tokenize(command)).some((raw) => {
+    const words = raw.flatMap((w) => (/^[({]+./.test(w) ? [w.replace(/^[({]+/, '')] : [w]));
+    while (words.length > 1 && SHELL_WORDS.test(words[0])) words.shift();
+    const line = plainLine(words);
+    if (DANGER.some((r) => r.test(line))) return true;
+    const rest = line.split(' ');
+    // xargs -n 1 rm, npx prisma migrate reset: which words are options differs, so try every start.
+    if (RUNNERS.test(rest[0]) && rest.some((_, i) => i && DANGER.some((r) => r.test(plainLine(rest.slice(i)))))) return true;
+    const inside = [];
+    if (EVALS.test(rest[0])) inside.push(...words.filter((w) => /^["']/.test(w)).map((w) => w.slice(1, -1)));
+    for (const w of words) {
+      if (w.startsWith("'")) continue;
+      for (const m of w.matchAll(/\$\((.*)\)|`([^`]*)`/gs)) inside.push(m[1] ?? m[2]);
+    }
+    return inside.some((c) => c.trim() && isDanger(c, deep + 1));
+  });
+}
+
 /** "reads" only looks, "changes" alters something, "danger" may destroy or publish. */
 export function riskOf(command) {
   const tokens = tokenize(command);
   const lines = simpleCommands(tokens).map(plainLine);
-  // Also catches it inside quotes, find or xargs, where the first word hides it.
-  if (/\brm\s+-\w*[rf]/i.test(command) || lines.some((l) => DANGER.some((r) => r.test(l)))) return 'danger';
+  if (isDanger(command)) return 'danger';
   if (/\$\(|`|<\(|\bxargs\b/.test(command)) return 'changes';
   // Any redirect to a file writes; "2>&1" and /dev/null do not.
   const writes = tokens.some((t, i) => /^(\d|&)?>>?$/.test(t) && tokens[i + 1] !== '/dev/null');
@@ -148,6 +187,13 @@ const SECRETS = [
   /\b(un)?zip\b.*\s-P\s*\S/, /\bhtpasswd\b.*\s-\w*b/, /\bopenssl\b.*\s(-k\s|-pass(in|out)?\s+pass:)/,
   /\b(echo|printf)\b.*\|.*(--password-stdin|--with-token|\bsudo\s+(-\S+\s+)*-S\b)/,
   /\baws configure set \S*(secret|key|token)\S*\s+\S/, /_(authToken|password)\s+\S/,
+  // fish sets a variable with a space, not an equals sign.
+  /(^|[;&|]\s*)set\s+(-\S+\s+)+\w*(password|passwd|passphrase|secret|token|credential|_pass|_pwd|_key|_dsn)\s+["']?[^\s"'$(]/i,
+  /\b(mongosh?|mongodump|mongorestore|mongoexport|mongoimport|twine|sqlcmd)\b.*\s-p\s*["']?[^\s"'$-]/i,
+  /\bldap(search|modify|add|delete|whoami|passwd)\b.*\s-w\s*["']?[^\s"'$-]/, /\bsmbclient\b.*\s(-U|--user)[= ]?\s*\S+%\S/,
+  /(^|\s)https?\s+(\S+\s+)*(-a|--auth[= ])\s*["']?[^\s:]+:[^\s]/, /\bkeytool\b.*\s-\w*(store|key)pass(wd)?\s+["']?[^\s"'$]/,
+  /\bmachine\s+\S+\s+login\s+\S+\s+password\s+\S/, /\bansible-vault encrypt_string\b/,
+  /\bsecurity (add|set)-\S+.*\s-[wp]\s*["']?[^\s"'$-]/, /\b(fly|flyctl) secrets set\b/,
   /\bkubectl create secret\b.*--from-literal/, /\bgh secret set\b.*\s(-b|--body)\b/, /\bvault (kv put|write)\b/,
 ];
 export const hasSecret = (command) => SECRETS.some((r) => r.test(command));

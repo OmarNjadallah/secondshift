@@ -80,6 +80,12 @@ If you do something at the same time most days, secondshift can take it over com
 secondshift approve fetch-pr-list --schedule
 ```
 
+### Steps that ask first
+
+A step that can delete or publish asks before it runs, every time, and a script with such a step can never be scheduled. That covers `rm` and its relatives, force pushes, dropping a database, `npm publish`, `docker push`, and deploys such as `vercel --prod` or `npm run deploy`, also behind `npx` or `xargs`, in a loop or inside `bash -c "..."`.
+
+It goes by the words in the command. It cannot see what your own scripts do, so `./cleanup.sh` counts as "changes things". Read a script before you approve it.
+
 ## Does it hold up?
 
 Finding routines in the past is easy. So secondshift also tests itself: it learns from the first 70% of your days, then counts how often those automations fit the days it had not seen. The result is printed by `secondshift`.
