@@ -129,7 +129,7 @@ export async function main(argv) {
 
   switch (command) {
     case undefined: {
-      const r = study({ home, dataDir, days });
+      const r = study({ home, dataDir, days, useUndated: true });
       say(reportText(r, { color }));
       if (r.patterns.some((p) => !p.problem)) {
         change(new Store(dataDir), (s) => { saveDrafts(s, r.patterns); s.save(); });

@@ -8,6 +8,12 @@ export const clock = (minute) => `${String(Math.floor(minute / 60)).padStart(2, 
 export const habitText = (h) => `${h.weekdays ? 'weekdays' : 'every day'} around ${clock(h.minute)}`;
 const RISK = { reads: 'only reads', changes: 'changes things', danger: 'asks first, can delete or publish' };
 
+const SAVE_TIMES = {
+  zsh: 'add this to ~/.zshrc: setopt EXTENDED_HISTORY',
+  bash: "add this to ~/.bashrc: HISTTIMEFORMAT='%F %T '",
+  powershell: 'add the line that this prints: secondshift start',
+};
+
 function span(ms) {
   const s = Math.round(ms / 1000);
   if (s < 60) return `${s}s`;
@@ -31,14 +37,21 @@ export function summarize(events) {
 
 const weekday = (key) => new Date(`${key}T12:00`).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
 
-export const backtestText = (b) => (b.learned
-  ? `Learned from the first ${plural(b.learnDays, 'day')}, then checked against the ${plural(b.testDays, 'day')} it had not seen: ` +
-    `${b.used} of ${plural(b.learned, 'automation')} fit, ${plural(b.hits, 'time')}, covering ${b.covered} of ${plural(b.commands, 'command')}.`
-  : `Nothing repeated enough in the first ${plural(b.learnDays, 'day')} to check against the rest.`);
+export function backtestText(b) {
+  const [learned, rest] = b.learnCommands
+    ? [plural(b.learnCommands, 'command'), 'the rest']
+    : [plural(b.learnDays, 'day'), `the ${plural(b.testDays, 'day')} it had not seen`];
+  return b.learned
+    ? `Learned from the first ${learned}, then checked against ${rest}: ` +
+      `${b.used} of ${plural(b.learned, 'automation')} fit, ${plural(b.hits, 'time')}, covering ${b.covered} of ${plural(b.commands, 'command')}.`
+    : `Nothing repeated enough in the first ${learned} to check against the rest.`;
+}
+
+const often = (p) => plural(p.runs, 'time') + (p.days === null ? '' : ` on ${plural(p.days, 'day')}`);
 
 function facts(p) {
-  const list = [`${plural(p.runs, 'time')} on ${plural(p.days, 'day')}`];
-  if (p.steps.length > 1) list.push(`${span(p.medianMs)} by hand`);
+  const list = [often(p)];
+  if (p.steps.length > 1 && p.medianMs !== null) list.push(`${span(p.medianMs)} by hand`);
   if (p.habit) list.push(habitText(p.habit));
   list.push(RISK[p.risk]);
   if (p.agents.length) list.push(`done by ${p.agents.map((a) => AGENTS[a]).join(' and ')}`);
@@ -52,10 +65,11 @@ export function reportText(r, { color = false } = {}) {
   const dim = (s) => paint('2', s);
   const bold = (s) => paint('1', s);
   const amber = (s) => paint('33', s);
-  const out = ['', bold(`Your last ${plural(r.days, 'day')}`), ''];
-  if (!r.events.length) {
-    out.push('No dated commands found.');
-    if (r.undated) out.push(`Your shell saved ${plural(r.undated, 'command')} without a time. The hook fixes that: secondshift start`);
+  const undated = r.undated.length;
+  const looked = undated && r.useUndated;
+  const out = ['', bold(looked && !r.events.length ? 'Your saved history' : `Your last ${plural(r.days, 'day')}`), ''];
+  if (!r.events.length && !looked) {
+    out.push('No commands found.');
     return `${out.join('\n')}\n`;
   }
   const { perDay, top, agents } = r.summary;
@@ -64,9 +78,18 @@ export function reportText(r, { color = false } = {}) {
   for (const [day, n] of perDay.slice(-7)) {
     out.push(`  ${weekday(day).padEnd(12)} ${amber('\u2588'.repeat(Math.max(1, Math.round((n / max) * 28))))} ${n}`);
   }
-  out.push('', `  ${plural(r.events.length, 'command')}${agents.length ? `, ${byAgents(agents)}` : ''}. Most used: ${top.map(([p]) => p).join(', ')}.`);
-  if (r.withSecrets) out.push(dim(`  ${plural(r.withSecrets, 'command')} looked like they held a password or key and were left out.`));
-  if (r.undated) out.push(dim(`  ${plural(r.undated, 'command')} had no time saved and were left out.`));
+  if (r.events.length) out.push('', `  ${plural(r.events.length, 'command')}${agents.length ? `, ${byAgents(agents)}` : ''}. Most used: ${top.map(([p]) => p).join(', ')}.`);
+  if (looked) {
+    out.push(`  ${plural(undated, 'command')} saved by your shell without a time, so ${undated === 1 ? 'it' : 'they'} can be from any week.`);
+    // A shell that saves times today can still hold older commands from before that.
+    const timed = new Set(r.events.map((e) => e.source));
+    for (const [shell, how] of Object.entries(SAVE_TIMES)) {
+      if (!timed.has(shell) && !timed.has('hook') && r.undated.some((e) => e.source === shell)) out.push(dim(`  To save times from now on, ${how}`));
+    }
+  }
+  const secrets = r.withSecrets + (looked ? r.undatedSecrets : 0);
+  if (secrets) out.push(dim(`  ${plural(secrets, 'command')} looked like they held a password or key and were left out.`));
+  if (undated && !looked) out.push(dim(`  ${plural(undated, 'command')} had no time saved and were left out.`));
 
   const good = r.patterns.filter((p) => !p.problem);
   out.push('', bold(good.length ? `${plural(good.length, 'automation')} ready to build` : 'Nothing repeats enough to automate yet'), '');
@@ -81,6 +104,7 @@ export function reportText(r, { color = false } = {}) {
     out.push(`${bold(plural(saved, 'command'))} would have run for you.`);
   }
   if (r.backtest) out.push(backtestText(r.backtest));
+  if (r.undatedBacktest) out.push(r.events.length ? `For the commands without a time: ${backtestText(r.undatedBacktest).replace(/^./, (c) => c.toLowerCase())}` : backtestText(r.undatedBacktest));
   return `${out.join('\n')}\n`;
 }
 
@@ -93,7 +117,7 @@ export function reportMarkdown(r, automations) {
   const active = automations.filter((a) => a.status !== 'dropped');
   if (!active.length) out.push('Nothing repeated enough yet.');
   for (const a of active) {
-    out.push(`- **${a.name}** (${a.status}): ${plural(a.runs, 'time')} on ${plural(a.days, 'day')}, ${RISK[a.risk]}` +
+    out.push(`- **${a.name}** (${a.status}): ${often(a)}, ${RISK[a.risk]}` +
       `${a.schedule ? `, runs ${habitText(a.schedule)}` : ''}${a.lastRun ? `, last exit code ${a.lastRun.exit}` : ''}`);
   }
   return `${out.join('\n')}\n`;

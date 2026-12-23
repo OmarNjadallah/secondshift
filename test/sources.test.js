@@ -76,5 +76,21 @@ test('collect drops secrets, removes hook duplicates and counts undated commands
   const r = collect({ home, dataDir: home, since: 0, until: (s + 100) * 1000 });
   assert.deepEqual(r.events.map((e) => [e.source, e.cmd]), [['hook', 'npm test'], ['zsh', 'git pull']]);
   assert.equal(r.withSecrets, 1);
-  assert.equal(r.undated, 1);
+  assert.deepEqual(r.undated.map((e) => e.cmd), ['undated']);
+});
+
+test('undated commands keep their order, without secrets and without what the hook already saved', () => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'ss-'));
+  fs.writeFileSync(path.join(home, '.bash_history'), 'npm test\ngit pull\nexport DB_PASS=abc\nnpm test\n');
+  fs.writeFileSync(path.join(home, 'commands.log'), '1700000000\x1f0\x1f1\x1f/w\x1fnpm test\x1e\n');
+  const r = collect({ home, dataDir: home, since: 0 });
+  assert.deepEqual(r.undated.map((e) => [e.cmd, e.order]), [['npm test', 0], ['git pull', 1]]);
+  assert.equal(r.undatedSecrets, 1);
+});
+
+test('only the newest undated commands are read', () => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'ss-'));
+  fs.writeFileSync(path.join(home, '.zsh_history'), Array.from({ length: 2500 }, (_, i) => `run ${i}\n`).join(''));
+  const { undated } = collect({ home, dataDir: home, since: 0 });
+  assert.deepEqual([undated.length, undated[0].cmd, undated.at(-1).cmd], [2000, 'run 500', 'run 2499']);
 });

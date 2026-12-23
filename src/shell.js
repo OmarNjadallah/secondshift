@@ -136,9 +136,18 @@ export const worstRisk = (risks) => ['danger', 'changes', 'reads'].find((r) => r
 const SECRETS = [
   /\b(gh[pousr]_|github_pat_|sk-|sk_live_|rk_live_|xox[abprs]-|glpat-|npm_|AKIA|ASIA|AIza)[\w-]{8,}/,
   /\beyJ[\w-]{10,}\.[\w-]{10,}/, /-----BEGIN/,
-  /\b[\w-]*(password|passwd|secret|token|api_?key|access_?key|credential)[\w-]*\s*[=:]\s*["']?[^\s"'$]{4,}/i,
+  /\b[\w-]*(password|passwd|secret|token|api[_-]?key|access[_-]?key|credential)[\w-]*\s*[=:]\s*["']?[^\s"'$]{4,}/i,
   /--?(password|passwd|token|secret|api-key)[= ]["']?[^\s"'$-]/i,
   /\bauthorization:\s*\S+/i, /\/\/[^\s/:@]+:[^\s/@]+@/, /\s-u\s*["']?[^\s:]+:[^\s]+/,
-  /\bmysql\b.*\s-p\S+/, /\bsshpass\b/,
+  /\bmysql\w*\b.*\s-p\S+/, /\bsshpass\b/, /\bhf_\w{20,}/,
+  // Short values and short names, but only where a shell sets a variable: PGPASSWORD=abc, DB_PASS=abc.
+  /(^|\s)\w*(password|passwd|secret|token|credential)\w*=["']?[^\s"'$]/i,
+  /(^|\s)(\w*_)?(pass|passphrase|pwd|key|dsn)=["']?[^\s"'$]/i,
+  // Programs with their own spelling for "here is the password".
+  /\b(docker|podman|nerdctl|helm|oc|az|crane)\s+(\S+\s+)*login\b.*\s-p\s*["']?[^\s"'$-]/, /\bcurl\b.*\s--user[= ]\s*["']?[^\s:]+:[^\s]/, /\bredis-cli\b.*\s-a\s/,
+  /\b(un)?zip\b.*\s-P\s*\S/, /\bhtpasswd\b.*\s-\w*b/, /\bopenssl\b.*\s(-k\s|-pass(in|out)?\s+pass:)/,
+  /\b(echo|printf)\b.*\|.*(--password-stdin|--with-token|\bsudo\s+(-\S+\s+)*-S\b)/,
+  /\baws configure set \S*(secret|key|token)\S*\s+\S/, /_(authToken|password)\s+\S/,
+  /\bkubectl create secret\b.*--from-literal/, /\bgh secret set\b.*\s(-b|--body)\b/, /\bvault (kv put|write)\b/,
 ];
 export const hasSecret = (command) => SECRETS.some((r) => r.test(command));

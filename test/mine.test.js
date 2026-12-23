@@ -69,3 +69,31 @@ test('scripts confirm dangerous steps, check inputs and refuse unknown programs'
   assert.equal(b.problem, null);
   assert.match(build(p, { exists: (x) => x !== 'git' }).problem, /git is not a program/);
 });
+
+const undated = (cmds) => cmds.map((cmd, order) => ({ ts: null, cmd, cwd: null, exit: null, session: null, source: 'zsh', order }));
+const other = (n, count) => Array.from({ length: count }, (_, i) => `tool${n}x${i} go`);
+
+test('a history without times still gives routines, but no days, length or schedule', () => {
+  const [p, ...rest] = mine(undated([0, 1, 2, 3].flatMap((n) => ['npm test', 'git add -A', `git commit -m "${n}"`, ...other(n, 40)])));
+  assert.equal(rest.length, 0);
+  assert.deepEqual(p.steps.map(readable), ['npm test', 'git add -A', 'git commit -m <1>']);
+  assert.deepEqual([p.runs, p.days, p.medianMs, p.habit], [4, null, null, null]);
+});
+
+test('without times, one busy sitting or three repeats are not enough', () => {
+  const sitting = Array.from({ length: 10 }, () => ['make lint', 'make build', 'make docs x']).flat();
+  assert.equal(mine(undated([...sitting, ...other(0, 200)])).length, 0);
+  assert.equal(mine(undated([0, 1, 2].flatMap((n) => ['make lint', 'make build', ...other(n, 90)]))).length, 0);
+});
+
+test('without times, going to a folder from the top starts a new stretch', () => {
+  const days = [0, 1, 2, 3].flatMap((n) => [...other(n, 40), 'make build', 'make site', 'cd ~/code/shop', 'git pull', 'npm ci']);
+  const found = mine(undated(days)).map((p) => p.steps.map(readable));
+  assert.deepEqual(found.sort(), [['cd ~/code/shop', 'git pull', 'npm ci'], ['make build', 'make site']]);
+});
+
+test('without times, the check learns from the first commands and is tested on the rest', () => {
+  const b = backtest(undated(Array.from({ length: 10 }, (_, n) => ['make lint', 'make build', ...other(n, 28)]).flat()));
+  assert.deepEqual([b.learnCommands, b.commands, b.learned, b.used, b.hits, b.covered], [210, 90, 1, 1, 3, 6]);
+  assert.equal(backtest(undated(other(0, 50))), null);
+});

@@ -11,10 +11,19 @@ const HOUR = 3_600_000;
 const RUN_TIMEOUT = 10 * 60 * 1000;
 const LATE_MINUTES = 180;
 
-export function study({ home, dataDir, days, now = Date.now(), exists }) {
+/**
+ * Commands without a time are used only when a person asks what they repeat. They can be from any week,
+ * so they stay out of the background job and of reports about a number of days.
+ */
+export function study({ home, dataDir, days, now = Date.now(), exists, useUndated = false }) {
   const data = collect({ home, dataDir, since: now - days * DAY, until: now });
-  const patterns = mine(data.events).map((p) => ({ ...p, ...build(p, { exists }) }));
-  return { ...data, days, patterns, summary: summarize(data.events), backtest: backtest(data.events) };
+  const found = mine(data.events);
+  if (useUndated) found.push(...mine(data.undated).filter((p) => !found.some((f) => f.id === p.id)));
+  const patterns = found.map((p) => ({ ...p, ...build(p, { exists }) }));
+  return {
+    ...data, days, patterns, useUndated, summary: summarize(data.events), backtest: backtest(data.events),
+    undatedBacktest: useUndated ? backtest(data.undated) : null,
+  };
 }
 
 /** Save new drafts. Anything already approved or dropped is left exactly as the person decided. */
@@ -23,6 +32,8 @@ export function saveDrafts(store, patterns) {
   for (const p of patterns) {
     const known = store.state.automations[p.id];
     if (p.problem || (known && known.status !== 'draft')) continue;
+    // What is known about its days and usual time is worth more than a count without either.
+    if (p.days === null && known?.days) continue;
     let name = known?.name ?? p.name;
     for (let n = 2; store.list().some((a) => a.name === name && a.id !== p.id); n++) name = `${p.name}-${n}`;
     // The usage line inside the script has to carry the final name.

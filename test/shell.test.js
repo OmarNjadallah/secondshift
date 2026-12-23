@@ -41,3 +41,14 @@ test('secrets are recognised', () => {
   }
   for (const c of ['git push -u origin main', 'curl https://x.co/a:b', 'npm test']) assert.ok(!hasSecret(c), c);
 });
+
+test('passwords in the many ways programs take them are recognised', () => {
+  for (const c of ['PGPASSWORD=abc psql', 'export DB_PASS=hunter2', 'export KEY=abcdef12345', 'curl -H "X-Api-Key: abc123" x.co',
+    'docker login -u me -p hunter2', 'echo hunter2 | docker login --password-stdin', 'heroku config:set STRIPE_KEY=abc123',
+    'aws configure set aws_secret_access_key XYZ123', 'redis-cli -a hunter2 ping', 'unzip -P hunter2 a.zip', 'curl --user me:pw x.co',
+    'npm config set //registry.npmjs.org/:_authToken abc123', 'kubectl create secret generic x --from-literal=a=b',
+    'gh secret set X --body abc', 'vault kv put secret/x a=b', 'echo pw | sudo -S ls', 'mysqldump -u root -phunter2 shop']) assert.ok(hasSecret(c), c);
+  for (const c of ['docker login', 'ssh -p 2222 login.example.com', 'sort --key=2 a.txt', 'npm test tokenizer.test.js', 'PGPASSWORD=$PW psql',
+    'unzip a.zip', 'zip -r a.zip src', 'NODE_ENV=test npm test', 'git commit -m "add login page"', 'kubectl get secrets', 'gh secret list',
+    'docker run -p 80:80 login-page', 'echo done | tee log', 'curl --user-agent x https://a.co/b:c']) assert.ok(!hasSecret(c), c);
+});
